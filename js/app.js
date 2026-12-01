@@ -758,17 +758,19 @@ async function renderMyPolls() {
   if (!requireLogin()) return;
   loading();
   let polls;
-  try { polls = await api.myPolls(); } catch (ex) { return errorPage('Erreur', ex.message); }
+  let isSuper = false;
+  try { [polls, isSuper] = await Promise.all([api.myPolls(), api.isSuper()]); } catch (ex) { return errorPage('Erreur', ex.message); }
   if (!currentUser()) { requireLogin(); return; }
   mount(...shell(
     h('div', { class: 'page-head' },
-      h('h1', null, 'Mes sondages'),
+      h('div', null, h('h1', null, isSuper ? 'Tous les sondages' : 'Mes sondages'),
+        isSuper ? h('p', { class: 'hint' }, 'Compte super administrateur : vous voyez et administrez les sondages de tous les comptes.') : null),
       h('a', { href: '#/nouveau', class: 'btn btn-primary' }, '+ Nouveau sondage')),
     polls.length ? h('section', { class: 'card card-flush' },
       h('ul', { class: 'poll-list' }, polls.map((p) => h('li', null,
         h('div', { class: 'poll-list-main' },
           h('a', { href: `#/s/${p.id}`, class: 'poll-list-title' }, p.title),
-          h('span', { class: 'muted small' }, `Créé le ${fmtDateNum(String(p.created_at).slice(0, 10))} · ${p.votes} réponse${p.votes > 1 ? 's' : ''} · `,
+          h('span', { class: 'muted small' }, isSuper && !p.mine ? `Par ${p.owner_email || 'compte inconnu'} · ` : '', `Créé le ${fmtDateNum(String(p.created_at).slice(0, 10))} · ${p.votes} réponse${p.votes > 1 ? 's' : ''} · `,
             p.closed ? h('span', { class: 'closed-txt' }, 'clos') : 'ouvert')),
         h('div', { class: 'poll-list-actions' },
           h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => copy(publicLink(p.id)) }, 'Copier le lien'),

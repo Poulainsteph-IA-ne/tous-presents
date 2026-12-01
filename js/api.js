@@ -125,6 +125,7 @@ const remote = {
   }),
   getPoll: (id) => rpc('get_poll', { p_id: id }),
   myPolls: () => rpc('list_my_polls'),
+  isSuper: () => rpc('am_i_super').catch(() => false),
   addVote: (pollId, v) => rpc('add_vote', { p_poll_id: pollId, p_name: v.name, p_choices: v.choices, p_comment: v.comment || '' }),
   updateVote: (voteId, token, v) => rpc('update_vote', { p_vote_id: voteId, p_token: token || '', p_name: v.name, p_choices: v.choices, p_comment: v.comment || '' }),
   deleteVote: (voteId, token) => rpc('delete_vote', { p_vote_id: voteId, p_token: token || '' }),
@@ -215,6 +216,7 @@ const local = {
       .sort((a, b) => b.created_at.localeCompare(a.created_at))
       .map((p) => ({ id: p.id, title: p.title, created_at: p.created_at, closed: isClosed(p), votes: db.votes.filter((v) => v.poll_id === p.id).length }));
   }),
+  isSuper: () => later(() => false),
   addVote: (pollId, v) => later(() => {
     const db = load();
     const p = db.polls[pollId];
