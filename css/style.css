@@ -144,8 +144,9 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
   position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px;
   transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s cubic-bezier(.2, .8, .2, 1), border-color .35s;
 }
-.feature::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--grad); opacity: .85; }
-.feature:hover { transform: scale(1.035); box-shadow: 0 18px 40px rgba(91, 31, 214, .14); border-color: transparent; }
+.feature::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--c, var(--brand)); }
+.feature { box-shadow: 0 8px 24px var(--c-shadow, rgba(91, 31, 214, .12)); }
+.feature:hover { transform: scale(1.035); box-shadow: 0 20px 44px var(--c-shadow-strong, rgba(91, 31, 214, .22)); }
 .feature-icon {
   flex: none; width: 64px; height: 64px; display: grid; place-items: center;
   transition: transform .35s cubic-bezier(.2, .8, .2, 1);
@@ -153,9 +154,9 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .feature:hover .feature-icon { transform: rotate(-4deg) scale(1.08); }
 .feature-icon svg { width: 56px; height: 56px; }
 /* Fonds légèrement différents, dans le dégradé du logo */
-.features .feature:nth-child(1) { background: linear-gradient(145deg, #fff6ec, #ffeedd); border-color: #fbe0c4; }
-.features .feature:nth-child(2) { background: linear-gradient(145deg, #fff1f5, #fde3ec); border-color: #f8cddb; }
-.features .feature:nth-child(3) { background: linear-gradient(145deg, #f6f1ff, #ece3fd); border-color: #dccff9; }
+.features .feature:nth-child(1) { --c: #ff7a00; --c-shadow: rgba(255, 122, 0, .16); --c-shadow-strong: rgba(255, 122, 0, .30); background: linear-gradient(145deg, #fff6ec, #ffeedd); border-color: #fbe0c4; }
+.features .feature:nth-child(2) { --c: #e8264a; --c-shadow: rgba(232, 38, 74, .15); --c-shadow-strong: rgba(232, 38, 74, .28); background: linear-gradient(145deg, #fff1f3, #fde3e8); border-color: #f8cdd5; }
+.features .feature:nth-child(3) { --c: #5b1fd6; --c-shadow: rgba(91, 31, 214, .15); --c-shadow-strong: rgba(91, 31, 214, .28); background: linear-gradient(145deg, #f6f1ff, #ece3fd); border-color: #dccff9; }
 .feature-body h3 { margin-bottom: 4px; }
 .feature p { color: var(--muted); margin: 0; font-size: .95rem; }
 
