@@ -276,8 +276,22 @@ tfoot th, tfoot td { border-bottom: none !important; }
 input[type=email], input[type=password] { font: inherit; color: inherit; background: #fff; border: 1px solid #d9d2e6; border-radius: 10px; padding: 9px 11px; min-width: 0; }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .poll-list { list-style: none; margin: 0; padding: 0; }
-.poll-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.poll-list li:last-child { border-bottom: none; }
+.poll-list { display: flex; flex-direction: column; gap: 14px; }
+.poll-card {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 16px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  position: relative; overflow: hidden; cursor: pointer; box-shadow: var(--shadow);
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1), box-shadow .3s cubic-bezier(.2, .8, .2, 1), border-color .3s, background .3s;
+}
+.poll-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--grad); transform: scaleY(0); transform-origin: center; transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+.poll-card:hover { transform: scale(1.015); box-shadow: 0 14px 34px rgba(91, 31, 214, .16); border-color: #dccff9; background: linear-gradient(90deg, #fbf8ff, #fff); }
+.poll-card:hover::before { transform: scaleY(1); }
+.poll-list-title { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+.poll-list-title:hover span:first-child, .poll-card:hover .poll-list-title span:first-child { color: var(--brand); }
+.poll-list-arrow { color: var(--brand); opacity: 0; transform: translateX(-6px); transition: opacity .25s, transform .25s cubic-bezier(.2, .8, .2, 1); }
+.poll-card:hover .poll-list-arrow { opacity: 1; transform: translateX(0); }
+.poll-list-title:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .poll-card, .poll-card::before, .poll-list-arrow { transition: none; } .poll-card:hover { transform: none; } }
 .poll-list-main { display: flex; flex-direction: column; min-width: 0; }
 .poll-list-title { font-weight: 700; font-size: 1.05rem; text-decoration: none; }
 .poll-list-actions { display: flex; gap: 8px; }
