@@ -6,7 +6,8 @@ Outil de sondage de dates en ligne, libre et sans inscription.
 - **Créneaux récurrents** : combinez plusieurs jours et horaires (ex. « lundi 18h–20h + jeudi 19h–21h ») répétés chaque semaine (ou toutes les 2, 3, 4 semaines) entre une date de début et une date de fin ou un nombre de semaines, avec des dates exclues (vacances, jours fériés).
   Les participants répondent soit **par proposition** (engagement sur toute la période), soit **séance par séance**.
 - Réponses **oui / peut-être / non**, tableau des résultats, meilleur créneau mis en avant, commentaires.
-- **Lien d'administration** privé : modifier le titre, la description, la date limite, clore ou rouvrir les votes, modifier ou supprimer des réponses, exporter en CSV, supprimer le sondage.
+- **Comptes** : il faut se connecter (e-mail + mot de passe) pour créer un sondage. Seul le compte créateur peut l'administrer, depuis « Mes sondages ». Répondre à un sondage ne demande aucun compte : le lien suffit.
+- **Administration** : modifier le titre, la description, la date limite, clore ou rouvrir les votes, modifier ou supprimer des réponses, exporter en CSV, supprimer le sondage.
 - Chaque participant peut modifier sa propre réponse depuis le même navigateur.
 
 ## Architecture
@@ -19,7 +20,9 @@ Outil de sondage de dates en ligne, libre et sans inscription.
 
 1. Créer un projet gratuit sur [supabase.com](https://supabase.com).
 2. Dans *SQL Editor*, coller le contenu de [`supabase/schema.sql`](supabase/schema.sql) et cliquer sur *Run*.
-3. Dans *Project Settings → API*, copier l'URL du projet et la clé publique `anon` (ou *publishable*), et les renseigner dans [`config.js`](config.js).
+3. Exécuter de la même façon [`supabase/002-comptes.sql`](supabase/002-comptes.sql) (comptes utilisateurs).
+4. Dans *Authentication → URL Configuration*, mettre l'adresse du site (ex. `https://poulainsteph-ia-ne.github.io/tous-presents/`) dans *Site URL* et dans *Redirect URLs*, pour que les liens de confirmation et de mot de passe oublié reviennent sur le site.
+5. Dans *Project Settings → API*, copier l'URL du projet et la clé publique `anon` (ou *publishable*), et les renseigner dans [`config.js`](config.js).
 
 ## Développement local
 

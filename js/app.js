@@ -1,4 +1,4 @@
-import { api, isDemo } from './api.js';
+import { api, auth, isDemo, currentUser } from './api.js';
 import {
   DAYS, buildOptions, computeRange, patternDates, nextMonday, todayISO,
   fmtDateLong, fmtDateMedium, fmtDateNum, fmtSlotTime, slotLabel, intervalLabel, rangeLabel, optionText,
@@ -41,7 +41,6 @@ const store = {
 
 const baseUrl = () => location.href.split('#')[0];
 const publicLink = (id) => `${baseUrl()}#/s/${id}`;
-const adminLink = (id, t) => `${baseUrl()}#/admin/${id}/${t}`;
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); toast('Lien copié'); }
@@ -73,13 +72,38 @@ function shell(...content) {
   return [
     h('header', { class: 'topbar' },
       h('div', { class: 'wrap topbar-inner' }, logo(),
-        h('a', { href: '#/nouveau', class: 'btn btn-primary btn-sm' }, '+ Nouveau sondage'))),
+        nav())),
     isDemo && h('div', { class: 'demo-banner' },
       h('div', { class: 'wrap' }, 'Mode démonstration : les sondages sont enregistrés uniquement dans ce navigateur et ne peuvent pas encore être partagés.')),
     h('main', { class: 'wrap main' }, ...content),
     h('footer', { class: 'footer' },
-      h('div', { class: 'wrap' }, 'Tous Présents · sondage de dates libre et sans inscription')),
+      h('div', { class: 'wrap' }, 'Tous Présents · sondage de dates, réponse sans inscription')),
   ];
+}
+
+function nav() {
+  const u = currentUser();
+  if (!u) {
+    return h('nav', { class: 'nav' },
+      h('a', { href: '#/connexion', class: 'btn btn-ghost btn-sm' }, 'Se connecter'));
+  }
+  return h('nav', { class: 'nav' },
+    h('a', { href: '#/mes-sondages', class: 'nav-link' }, 'Mes sondages'),
+    h('a', { href: '#/nouveau', class: 'btn btn-primary btn-sm' }, '+ Nouveau'),
+    h('span', { class: 'nav-user', title: u.email }, u.email),
+    h('button', { type: 'button', class: 'btn btn-link btn-sm', onclick: async () => {
+      await auth.signOut();
+      toast('Vous êtes déconnecté');
+      if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/';
+    } }, 'Déconnexion'));
+}
+
+/** Renvoie vers la connexion si besoin ; retourne true si l'utilisateur est connecté. */
+function requireLogin() {
+  if (currentUser()) return true;
+  sessionStorage.setItem('tp_after_login', location.hash || '#/');
+  location.hash = '#/connexion';
+  return false;
 }
 
 function loading() { mount(...shell(h('p', { class: 'muted center pad' }, 'Chargement…'))); }
@@ -92,23 +116,19 @@ function errorPage(title, msg) {
 /* ---------- Accueil ---------- */
 
 function renderHome() {
-  const mine = store.get('tp_mine', []);
+  const u = currentUser();
   mount(...shell(
     h('section', { class: 'hero' },
       h('h1', null, 'Trouvez le moment où ', h('span', { class: 'hl' }, 'tout le monde'), ' est là.'),
-      h('p', { class: 'lead' }, 'Proposez des dates, ou des créneaux qui reviennent chaque semaine, partagez un lien, et laissez chacun répondre oui, peut-être ou non. Sans inscription.'),
-      h('a', { href: '#/nouveau', class: 'btn btn-primary btn-lg' }, 'Créer un sondage')),
+      h('p', { class: 'lead' }, 'Proposez des dates, ou des créneaux qui reviennent chaque semaine, partagez un lien, et laissez chacun répondre oui, peut-être ou non. Les participants répondent sans créer de compte.'),
+      h('div', { class: 'actions' },
+        h('a', { href: '#/nouveau', class: 'btn btn-primary btn-lg' }, 'Créer un sondage'),
+        u ? h('a', { href: '#/mes-sondages', class: 'btn btn-ghost btn-lg' }, 'Mes sondages') : null),
+      !u ? h('p', { class: 'hint' }, 'La création de sondage nécessite un compte (gratuit).') : null),
     h('section', { class: 'features' },
       feature('📅', 'Dates précises', 'Choisissez quelques jours et, si besoin, plusieurs horaires par jour.'),
       feature('🔁', 'Créneaux récurrents', 'Combinez plusieurs jours et heures (ex. lundi 18h + jeudi 19h) répétés chaque semaine entre deux bornes.'),
-      feature('🔗', 'Un lien à partager', 'Les participants votent depuis le lien. Vous gardez un lien d\'administration privé.')),
-    mine.length ? h('section', { class: 'card' },
-      h('h2', null, 'Mes sondages'),
-      h('p', { class: 'hint' }, 'Sondages créés depuis ce navigateur.'),
-      h('ul', { class: 'mine' }, mine.slice().reverse().map((m) => h('li', null,
-        h('a', { href: `#/s/${m.id}` }, m.title),
-        h('span', { class: 'muted' }, ` · créé le ${fmtDateNum(m.created.slice(0, 10))} · `),
-        h('a', { href: `#/admin/${m.id}/${m.token}` }, 'administrer'))))) : null,
+      feature('🔗', 'Un lien à partager', 'Les participants votent depuis le lien, sans compte. Vous seul administrez vos sondages.')),
   ));
 }
 const feature = (icon, title, text) => h('div', { class: 'feature' },
@@ -130,6 +150,7 @@ function newDraft() {
 }
 
 function renderCreate() {
+  if (!requireLogin()) return;
   const d = newDraft();
   const modeBox = h('div');
   const preview = h('div', { class: 'preview' });
@@ -166,10 +187,7 @@ function renderCreate() {
     try {
       if (d.author.trim()) store.set('tp_name', d.author.trim());
       const res = await api.createPoll({ title: d.title.trim(), description: d.description.trim(), author: d.author.trim(), options, settings });
-      const mine = store.get('tp_mine', []);
-      mine.push({ id: res.id, token: res.admin_token, title: d.title.trim(), created: new Date().toISOString() });
-      store.set('tp_mine', mine);
-      location.hash = `#/cree/${res.id}/${res.admin_token}`;
+      location.hash = `#/cree/${res.id}`;
     } catch (err) {
       errBox.textContent = err.message;
       btn.disabled = false; btn.textContent = 'Créer le sondage';
@@ -328,16 +346,16 @@ function previewView(d) {
 
 /* ---------- Sondage créé ---------- */
 
-function renderCreated(id, token) {
+function renderCreated(id) {
   mount(...shell(
     h('section', { class: 'card stack' },
       h('div', { class: 'success-icon', 'aria-hidden': 'true' }, '✓'),
       h('h1', { class: 'center' }, 'Votre sondage est prêt'),
       linkBox('Lien à partager avec les participants', publicLink(id)),
-      linkBox('Votre lien d\'administration (privé)', adminLink(id, token), 'Conservez-le : il permet de modifier le sondage, clore les votes et supprimer des réponses. Il est aussi mémorisé dans ce navigateur, sur la page d\'accueil.'),
+      h('p', { class: 'hint center' }, 'Vous retrouverez ce sondage et son administration dans « Mes sondages », une fois connecté avec votre compte.'),
       h('div', { class: 'actions' },
         h('a', { class: 'btn btn-ghost', href: `#/s/${id}` }, 'Voir le sondage'),
-        h('a', { class: 'btn btn-primary', href: `#/admin/${id}/${token}` }, 'Administrer')))));
+        h('a', { class: 'btn btn-primary', href: `#/admin/${id}` }, 'Administrer')))));
 }
 
 /* ---------- Page d'un sondage (vote + résultats + admin) ---------- */
@@ -352,28 +370,31 @@ function isPollClosed(poll) {
   return poll.closed || (poll.settings && poll.settings.deadline && poll.settings.deadline < todayISO());
 }
 
-async function renderPoll(id, adminToken) {
+/** wantAdmin : page d'administration demandée. legacyToken : ancien lien d'administration (sondages créés avant les comptes). */
+async function renderPoll(id, wantAdmin, legacyToken) {
+  if (wantAdmin && !legacyToken && !requireLogin()) return;
   loading();
   let poll;
+  let canAdmin = false;
   try {
     poll = await api.getPoll(id);
-    if (adminToken && !(await api.adminCheck(id, adminToken))) {
-      return errorPage('Lien d\'administration invalide', 'Ce lien ne correspond pas à ce sondage.');
-    }
+    if (poll && (currentUser() || legacyToken)) canAdmin = await api.adminCheck(id, legacyToken || '');
   } catch (err) {
     return errorPage('Erreur', err.message);
   }
   if (!poll) return errorPage('Sondage introuvable', 'Ce sondage n\'existe pas ou a été supprimé.');
-  pollView(poll, adminToken);
+  if (wantAdmin && !canAdmin) {
+    return errorPage('Accès refusé', 'Seul le compte qui a créé ce sondage peut l\'administrer. Vous pouvez néanmoins y répondre depuis son lien de partage.');
+  }
+  pollView(poll, wantAdmin && canAdmin, legacyToken || '', canAdmin);
 }
 
-function pollView(poll, adminToken) {
-  const isAdmin = !!adminToken;
+function pollView(poll, isAdmin, adminToken, canAdmin) {
   const closed = isPollClosed(poll);
   const allowMaybe = poll.settings?.allowMaybe !== false;
   const allowComments = poll.settings?.allowComments !== false;
   const myTokens = store.get('tp_votes', {});
-  const tokenFor = (vote) => adminToken || myTokens[vote.id];
+  const tokenFor = (vote) => (isAdmin ? adminToken : '') || myTokens[vote.id] || '';
   const options = poll.options || [];
   const votes = poll.votes || [];
 
@@ -387,7 +408,7 @@ function pollView(poll, adminToken) {
     const fresh = await api.getPoll(poll.id);
     if (!fresh) return errorPage('Sondage introuvable', 'Ce sondage a été supprimé.');
     poll = fresh;
-    pollView(poll, adminToken);
+    pollView(poll, isAdmin, adminToken, canAdmin);
   };
 
   const cycle = (v) => {
@@ -486,7 +507,7 @@ function pollView(poll, adminToken) {
   const drawTable = () => {
     const rows = votes.map((v) => {
       if (editing === v.id) return editRow();
-      const mine = !!tokenFor(v) && (isAdmin || !closed);
+      const mine = isAdmin || (!!myTokens[v.id] && !closed);
       return h('tr', null,
         h('th', { scope: 'row', class: 'who' },
           h('span', { class: 'who-name' }, v.name, myTokens[v.id] ? h('span', { class: 'tag' }, 'vous') : null),
@@ -552,7 +573,9 @@ function pollView(poll, adminToken) {
       h('span', { class: 'muted' }, ` (${totals[options.indexOf(bestOpts[0])].yes} oui)`)) : null,
     h('section', { class: 'card card-flush' }, tableBox),
     commentsBox,
-    !isAdmin ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => copy(publicLink(poll.id)) }, 'Copier le lien du sondage')) : null,
+    !isAdmin ? h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => copy(publicLink(poll.id)) }, 'Copier le lien du sondage'),
+      canAdmin ? h('a', { class: 'btn btn-primary', href: adminToken ? `#/admin/${poll.id}/${adminToken}` : `#/admin/${poll.id}` }, 'Administrer') : null) : null,
   ));
   drawTable();
 }
@@ -584,9 +607,8 @@ function adminPanel(poll, token, reload) {
     }
     try {
       await api.adminDeletePoll(poll.id, token);
-      store.set('tp_mine', store.get('tp_mine', []).filter((m) => m.id !== poll.id));
       toast('Sondage supprimé');
-      location.hash = '#/';
+      location.hash = currentUser() ? '#/mes-sondages' : '#/';
     } catch (err) { toast(err.message, 'err'); }
   });
 
@@ -620,16 +642,157 @@ function exportCsv(poll) {
   document.body.append(a); a.click(); a.remove();
 }
 
+/* ---------- Comptes ---------- */
+
+function afterLogin() {
+  const next = sessionStorage.getItem('tp_after_login') || '#/mes-sondages';
+  sessionStorage.removeItem('tp_after_login');
+  if (location.hash === next) route(); else location.hash = next;
+}
+
+function renderLogin() {
+  if (currentUser()) { afterLogin(); return; }
+  let mode = 'login';
+  const box = h('div');
+  const draw = () => {
+    const email = h('input', { type: 'email', autocomplete: 'email', required: true, maxlength: 200 });
+    const pwd = h('input', { type: 'password', autocomplete: mode === 'signup' ? 'new-password' : 'current-password', minlength: 6, required: mode !== 'forgot' });
+    const err = h('p', { class: 'error', role: 'alert' });
+    const btn = h('button', { type: 'submit', class: 'btn btn-primary btn-lg' },
+      mode === 'login' ? 'Se connecter' : mode === 'signup' ? 'Créer mon compte' : 'Recevoir le lien');
+    const submit = async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      const em = email.value.trim();
+      if (!em) { err.textContent = 'Indiquez votre adresse e-mail.'; return; }
+      if (mode !== 'forgot' && !pwd.value) { err.textContent = 'Indiquez votre mot de passe.'; return; }
+      btn.disabled = true;
+      try {
+        if (mode === 'login') {
+          await auth.signIn(em, pwd.value);
+          toast('Vous êtes connecté');
+          afterLogin();
+        } else if (mode === 'signup') {
+          if (pwd.value.length < 6) throw new Error('Mot de passe trop court (6 caractères minimum).');
+          const res = await auth.signUp(em, pwd.value);
+          if (res.confirmed) { toast('Compte créé, vous êtes connecté'); afterLogin(); return; }
+          fill(box, h('div', { class: 'stack center' },
+            h('div', { class: 'success-icon', 'aria-hidden': 'true' }, '✉'),
+            h('h2', null, 'Vérifiez votre boîte mail'),
+            h('p', null, `Un lien de confirmation a été envoyé à ${em}. Cliquez dessus pour activer votre compte, puis revenez vous connecter.`),
+            h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => { mode = 'login'; draw(); } }, 'Retour à la connexion')));
+        } else {
+          await auth.resetPassword(em);
+          fill(box, h('div', { class: 'stack center' },
+            h('div', { class: 'success-icon', 'aria-hidden': 'true' }, '✉'),
+            h('h2', null, 'E-mail envoyé'),
+            h('p', null, `Si un compte existe pour ${em}, vous allez recevoir un lien pour choisir un nouveau mot de passe.`),
+            h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => { mode = 'login'; draw(); } }, 'Retour à la connexion')));
+        }
+      } catch (ex) {
+        err.textContent = ex.message;
+        btn.disabled = false;
+      }
+    };
+    const switchTo = (m) => () => { mode = m; draw(); };
+    fill(box,
+      mode !== 'forgot' ? h('div', { class: 'tabs', role: 'tablist' },
+        h('button', { type: 'button', role: 'tab', class: `tab ${mode === 'login' ? 'active' : ''}`, 'aria-selected': String(mode === 'login'), onclick: switchTo('login') }, h('strong', null, 'Se connecter'), h('small', null, 'j\'ai déjà un compte')),
+        h('button', { type: 'button', role: 'tab', class: `tab ${mode === 'signup' ? 'active' : ''}`, 'aria-selected': String(mode === 'signup'), onclick: switchTo('signup') }, h('strong', null, 'Créer un compte'), h('small', null, 'gratuit, avec votre e-mail'))) : h('h2', null, 'Mot de passe oublié'),
+      h('form', { class: 'stack', onsubmit: submit, novalidate: true },
+        field('Adresse e-mail', email),
+        mode !== 'forgot' ? field('Mot de passe', pwd, mode === 'signup' ? '6 caractères minimum.' : null) : null,
+        err,
+        h('div', { class: 'actions left' }, btn,
+          mode === 'login' ? h('button', { type: 'button', class: 'btn btn-link', onclick: switchTo('forgot') }, 'Mot de passe oublié ?') : null,
+          mode === 'forgot' ? h('button', { type: 'button', class: 'btn btn-link', onclick: switchTo('login') }, 'Retour') : null)));
+    email.focus();
+  };
+  mount(...shell(
+    h('section', { class: 'card narrow stack' },
+      h('h1', null, 'Votre compte'),
+      h('p', { class: 'hint' }, 'Un compte est nécessaire pour créer et administrer des sondages. Pour répondre à un sondage, le lien suffit.'),
+      box)));
+  draw();
+}
+
+function renderNewPassword() {
+  if (!currentUser()) { location.hash = '#/connexion'; return; }
+  const pwd = h('input', { type: 'password', autocomplete: 'new-password', minlength: 6 });
+  const err = h('p', { class: 'error', role: 'alert' });
+  const btn = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Enregistrer');
+  mount(...shell(h('section', { class: 'card narrow stack' },
+    h('h1', null, 'Nouveau mot de passe'),
+    h('form', { class: 'stack', novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      if (pwd.value.length < 6) { err.textContent = 'Mot de passe trop court (6 caractères minimum).'; return; }
+      btn.disabled = true;
+      try {
+        await auth.updatePassword(pwd.value);
+        toast('Mot de passe modifié');
+        location.hash = '#/mes-sondages';
+      } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    } }, field('Nouveau mot de passe', pwd, '6 caractères minimum.'), err, h('div', { class: 'actions left' }, btn)))));
+}
+
+async function handleAuthRedirect() {
+  const params = new URLSearchParams(location.hash.replace(/^#\/?/, ''));
+  history.replaceState(null, '', location.pathname + location.search);
+  if (params.get('error') || params.get('error_description')) {
+    const desc = (params.get('error_description') || '').replace(/\+/g, ' ');
+    return errorPage('Lien invalide', /expired/i.test(desc) ? 'Ce lien a expiré. Recommencez depuis la page de connexion.' : `Le lien n'a pas pu être utilisé. ${desc}`);
+  }
+  loading();
+  try {
+    await auth.fromUrlHash(params);
+  } catch (ex) {
+    return errorPage('Connexion impossible', ex.message);
+  }
+  if (params.get('type') === 'recovery') { location.hash = '#/nouveau-mot-de-passe'; return; }
+  toast('Adresse confirmée, vous êtes connecté');
+  location.hash = '#/mes-sondages';
+}
+
+async function renderMyPolls() {
+  if (!requireLogin()) return;
+  loading();
+  let polls;
+  try { polls = await api.myPolls(); } catch (ex) { return errorPage('Erreur', ex.message); }
+  if (!currentUser()) { requireLogin(); return; }
+  mount(...shell(
+    h('div', { class: 'page-head' },
+      h('h1', null, 'Mes sondages'),
+      h('a', { href: '#/nouveau', class: 'btn btn-primary' }, '+ Nouveau sondage')),
+    polls.length ? h('section', { class: 'card card-flush' },
+      h('ul', { class: 'poll-list' }, polls.map((p) => h('li', null,
+        h('div', { class: 'poll-list-main' },
+          h('a', { href: `#/s/${p.id}`, class: 'poll-list-title' }, p.title),
+          h('span', { class: 'muted small' }, `Créé le ${fmtDateNum(String(p.created_at).slice(0, 10))} · ${p.votes} réponse${p.votes > 1 ? 's' : ''} · `,
+            p.closed ? h('span', { class: 'closed-txt' }, 'clos') : 'ouvert')),
+        h('div', { class: 'poll-list-actions' },
+          h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => copy(publicLink(p.id)) }, 'Copier le lien'),
+          h('a', { href: `#/admin/${p.id}`, class: 'btn btn-primary btn-sm' }, 'Administrer'))))))
+      : h('section', { class: 'card center pad' },
+        h('p', { class: 'muted' }, 'Vous n\'avez pas encore créé de sondage.'),
+        h('a', { href: '#/nouveau', class: 'btn btn-primary' }, 'Créer mon premier sondage')),
+  ));
+}
+
 /* ---------- Routeur ---------- */
 
 function route() {
+  if (/[#&](access_token|error_description|error)=/.test(location.hash)) return handleAuthRedirect();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   window.scrollTo(0, 0);
   if (!parts.length) return renderHome();
   if (parts[0] === 'nouveau') return renderCreate();
-  if (parts[0] === 's' && parts[1]) return renderPoll(parts[1], null);
-  if (parts[0] === 'admin' && parts[1] && parts[2]) return renderPoll(parts[1], parts[2]);
-  if (parts[0] === 'cree' && parts[1] && parts[2]) return renderCreated(parts[1], parts[2]);
+  if (parts[0] === 'connexion') return renderLogin();
+  if (parts[0] === 'mes-sondages') return renderMyPolls();
+  if (parts[0] === 'nouveau-mot-de-passe') return renderNewPassword();
+  if (parts[0] === 's' && parts[1]) return renderPoll(parts[1], false, '');
+  if (parts[0] === 'admin' && parts[1]) return renderPoll(parts[1], true, parts[2] || '');
+  if (parts[0] === 'cree' && parts[1]) return renderCreated(parts[1]);
   return errorPage('Page introuvable', 'Cette adresse ne correspond à rien.');
 }
 
