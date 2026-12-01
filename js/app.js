@@ -175,13 +175,28 @@ function renderHome() {
         u ? h('a', { href: '#/mes-sondages', class: 'btn btn-ghost btn-lg' }, 'Mes sondages') : null),
       !u ? h('p', { class: 'hint' }, 'La création de sondage nécessite un compte (gratuit).') : null),
     h('section', { class: 'features' },
-      feature('📅', 'Dates précises', 'Choisissez quelques jours et, si besoin, plusieurs horaires par jour.'),
-      feature('🔁', 'Créneaux récurrents', 'Combinez plusieurs jours et heures (ex. lundi 18h + jeudi 19h) répétés chaque semaine entre deux bornes.'),
-      feature('🔗', 'Un lien à partager', 'Les participants votent depuis le lien, sans compte. Vous seul administrez vos sondages.')),
+      feature('calendar', 'Dates précises', 'Choisissez quelques jours et, si besoin, plusieurs horaires par jour.'),
+      feature('repeat', 'Créneaux récurrents', 'Combinez plusieurs jours et heures (ex. lundi 18h + jeudi 19h) répétés chaque semaine entre deux bornes.'),
+      feature('link', 'Un lien à partager', 'Les participants votent depuis le lien, sans compte. Vous seul administrez vos sondages.')),
   ));
 }
+const FEATURE_ICONS = {
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M9 15l2 2 4-4"/>',
+  repeat: '<path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19"/><path d="M16 3l3 3-3 3"/><path d="M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5"/><path d="M8 21l-3-3 3-3"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.66 0l3.17-3.17a4 4 0 0 0-5.66-5.66L11.6 6.7"/><path d="M14 10a4 4 0 0 0-5.66 0l-3.17 3.17a4 4 0 0 0 5.66 5.66l1.57-1.53"/>',
+};
+function featureIcon(name) {
+  const span = document.createElement('span');
+  span.className = 'feature-icon';
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="url(#tp-grad)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'
+    + '<defs><linearGradient id="tp-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a00"/><stop offset=".5" stop-color="#ee2a5c"/><stop offset="1" stop-color="#5b12e0"/></linearGradient></defs>'
+    + FEATURE_ICONS[name] + '</svg>';
+  return span;
+}
 const feature = (icon, title, text) => h('div', { class: 'feature' },
-  h('div', { class: 'feature-icon', 'aria-hidden': 'true' }, icon), h('h3', null, title), h('p', null, text));
+  featureIcon(icon),
+  h('div', { class: 'feature-body' }, h('h3', null, title), h('p', null, text)));
 
 /* ---------- Création ---------- */
 
