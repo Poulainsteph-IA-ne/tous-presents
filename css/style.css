@@ -369,6 +369,11 @@ th.opt.best .opt-letter { background: #fff; color: var(--yes); }
 .sess-time { color: var(--muted); white-space: nowrap; }
 .modal.sessions > .hint { padding: 0 22px 16px; }
 
+/* Mention d'aide au-dessus des colonnes d'options */
+table.votes tr.legend-row th { background: #fff; vertical-align: middle; padding: 10px 8px; font-weight: 400; }
+table.votes tr.legend-row th.legend-cell { text-align: center; }
+table.votes tr.legend-row th.legend-corner { border-right: 1px solid var(--line); }
+
 /* Modification des créneaux (administration) */
 .slots-admin { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #faf8fd; }
 .slots-admin-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }

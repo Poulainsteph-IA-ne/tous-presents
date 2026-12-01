@@ -676,15 +676,17 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     });
     if (!closed && !editing) rows.push(editRow());
 
-    const allYes = !closed ? h('div', { class: 'table-tools' },
-      h('span', { class: 'muted small' }, 'Cliquez sur une case pour changer votre réponse : ',
-        h('span', { class: 'legend yes' }, '✓ oui'), allowMaybe ? h('span', { class: 'legend maybe' }, '~ peut-être') : null, h('span', { class: 'legend no' }, '✕ non'))) : null;
+    // Mention d'aide centrée au-dessus des colonnes d'options
+    const legendRow = !closed ? h('tr', { class: 'legend-row' },
+      h('th', { class: 'who legend-corner', 'aria-hidden': 'true' }),
+      h('th', { colspan: String(options.length), class: 'legend-cell' },
+        h('span', { class: 'muted small' }, 'Cliquez sur une case pour changer votre réponse : ',
+          h('span', { class: 'legend yes' }, '✓ oui'), allowMaybe ? h('span', { class: 'legend maybe' }, '~ peut-être') : null, h('span', { class: 'legend no' }, '✕ non')))) : null;
 
     fill(tableBox,
-      allYes,
       h('div', { class: 'table-scroll' },
         h('table', { class: 'votes' },
-          h('thead', null, h('tr', null, h('th', { class: 'who corner', scope: 'col' },
+          h('thead', null, legendRow, h('tr', null, h('th', { class: 'who corner', scope: 'col' },
             recap ? h('div', { class: 'recap' }, `Créneaux répétés ${intervalLabel(recap.interval)} ${rangeLabel(recap.from, recap.to)}`,
               recap.excluded?.length ? `, sauf le${recap.excluded.length > 1 ? 's' : ''} ${recap.excluded.map(fmtDateNum).join(', ')}` : '', '.') : null,
             h('div', { class: 'corner-count' }, `${votes.length} participant${votes.length > 1 ? 's' : ''}`)), options.map(headCell))),
