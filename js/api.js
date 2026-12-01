@@ -62,6 +62,7 @@ async function request(path, { method = 'POST', body, auth = true } = {}) {
     }
     const msg = data && (data.message || data.msg || data.error_description || data.error);
     if (data && data.code === '42501') throw new Error('Connectez-vous pour effectuer cette action.');
+    if (data && data.code === 'PGRST202') throw new Error('La base de données doit être mise à jour : exécutez les derniers scripts SQL (dossier supabase) dans Supabase.');
     throw new Error(path.startsWith('/auth/') ? translateAuthError(msg) : (msg || `Erreur serveur (${res.status})`));
   }
   return data;
