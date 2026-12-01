@@ -1,7 +1,7 @@
 import { api, auth, isDemo, currentUser } from './api.js';
 import {
   DAYS, buildOptions, computeRange, patternDates, nextMonday, todayISO,
-  fmtDateLong, fmtDateMedium, fmtDateNum, fmtSlotTime, slotLabel, intervalLabel, rangeLabel, optionText,
+  fmtDateLong, fmtDateMedium, fmtDateNum, fmtMonth, fmtSlotTime, slotLabel, intervalLabel, rangeLabel, optionText,
   parseISO, isoDow, toISO, addDays,
 } from './recurrence.js';
 
@@ -92,6 +92,46 @@ function confirmDelete({ title, votes }) {
     document.addEventListener('keydown', onKey);
     input.focus();
   });
+}
+
+/* ---------- Options : lettres et détail des séances ---------- */
+
+function optionLetter(i) {
+  let n = i; let out = '';
+  do { out = String.fromCharCode(65 + (n % 26)) + out; n = Math.floor(n / 26) - 1; } while (n >= 0);
+  return out;
+}
+const optionName = (i) => `Option ${optionLetter(i)}`;
+
+/** Cartouche listant les séances d'une option récurrente, groupées par mois. */
+function showSessions(o, i) {
+  const dates = patternDates(o);
+  const byMonth = new Map();
+  for (const d of dates) {
+    const k = d.date.slice(0, 7);
+    if (!byMonth.has(k)) byMonth.set(k, []);
+    byMonth.get(k).push(d);
+  }
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(); } },
+    h('div', { class: 'modal sessions', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sessions-title' },
+      h('div', { class: 'sessions-head' },
+        h('div', null,
+          h('span', { class: 'opt-letter' }, optionName(i)),
+          h('h2', { id: 'sessions-title' }, o.slots.map(slotLabel).join(' + ')),
+          h('p', { class: 'muted small' }, `${dates.length} séance${dates.length > 1 ? 's' : ''} · ${intervalLabel(o.interval)}, ${rangeLabel(o.from, o.to)}`)),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fermer', onclick: close }, '×')),
+      h('div', { class: 'sessions-body' },
+        [...byMonth.entries()].map(([k, list]) => h('section', { class: 'sessions-month' },
+          h('h3', null, fmtMonth(`${k}-01`)),
+          h('ul', null, list.map((d) => h('li', null,
+            h('span', { class: 'sess-day' }, fmtDateMedium(d.date)),
+            h('span', { class: 'sess-time' }, d.start || d.end ? fmtSlotTime(d.start, d.end) : 'journée'))))))),
+      o.excluded?.length ? h('p', { class: 'hint' }, `Dates exclues : ${o.excluded.map(fmtDateNum).join(', ')}`) : null));
+  document.body.append(overlay);
+  document.addEventListener('keydown', onKey);
+  overlay.querySelector('.icon-btn').focus();
 }
 
 /* ---------- Mise en page ---------- */
@@ -540,14 +580,14 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     if (o.kind === 'pattern') {
       const dates = patternDates(o);
       return h('th', { scope: 'col', class: `opt opt-pattern ${isBest ? 'best' : ''}` },
+        h('div', { class: 'opt-letter' }, optionName(i)),
         o.slots.map((s) => h('div', { class: 'opt-slot' }, h('strong', null, DAYS[s.dow - 1]), h('span', null, fmtSlotTime(s.start, s.end)))),
         h('div', { class: 'opt-sub' }, intervalLabel(o.interval)),
-        h('details', { class: 'opt-dates' },
-          h('summary', null, `${dates.length} séance${dates.length > 1 ? 's' : ''}`),
-          h('ul', null, dates.map((x) => h('li', null, `${fmtDateMedium(x.date)} ${x.start || x.end ? fmtSlotTime(x.start, x.end) : ''}`)))));
+        h('button', { type: 'button', class: 'sessions-btn', onclick: () => showSessions(o, i) }, `${dates.length} séance${dates.length > 1 ? 's' : ''}`));
     }
     const dt = parseISO(o.date);
     return h('th', { scope: 'col', class: `opt ${isBest ? 'best' : ''}`, title: optionText(o) },
+      h('div', { class: 'opt-letter' }, optionName(i)),
       h('div', { class: 'opt-month' }, new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' }).format(dt)),
       h('div', { class: 'opt-day' }, h('small', null, DAYS[isoDow(dt) - 1].slice(0, 3)), h('b', null, dt.getDate())),
       h('div', { class: 'opt-sub' }, o.start || o.end ? fmtSlotTime(o.start, o.end) : 'journée'));
@@ -567,7 +607,10 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     return h('tr', { class: 'edit-row' },
       h('th', { scope: 'row', class: 'who' },
         h('div', { class: 'who-edit' }, nameInput, btn,
-          editing ? h('button', { type: 'button', class: 'icon-btn', title: 'Annuler', 'aria-label': 'Annuler la modification', onclick: () => { editing = null; form = { name: store.get('tp_name', ''), choices: {}, comment: '' }; drawTable(); } }, '×') : null)),
+          editing ? h('button', { type: 'button', class: 'icon-btn', title: 'Annuler', 'aria-label': 'Annuler la modification', onclick: () => { editing = null; form = { name: store.get('tp_name', ''), choices: {}, comment: '' }; drawTable(); } }, '×') : null),
+        h('div', { class: 'who-quick' },
+          h('button', { type: 'button', class: 'quick-btn yes', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'yes'; }); drawTable(); } }, '✓ Tout oui'),
+          h('button', { type: 'button', class: 'quick-btn no', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'no'; }); drawTable(); } }, '✕ Tout non'))),
       options.map((o) => {
         const c = form.choices[o.id];
         const k = CHOICES[c] ? c : null;
@@ -603,10 +646,7 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
 
     const allYes = !closed ? h('div', { class: 'table-tools' },
       h('span', { class: 'muted small' }, 'Cliquez sur une case pour changer votre réponse : ',
-        h('span', { class: 'legend yes' }, '✓ oui'), allowMaybe ? h('span', { class: 'legend maybe' }, '~ peut-être') : null, h('span', { class: 'legend no' }, '✕ non')),
-      h('span', null,
-        h('button', { type: 'button', class: 'btn btn-link btn-sm', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'yes'; }); drawTable(); } }, 'Tout oui'),
-        h('button', { type: 'button', class: 'btn btn-link btn-sm', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'no'; }); drawTable(); } }, 'Tout non'))) : null;
+        h('span', { class: 'legend yes' }, '✓ oui'), allowMaybe ? h('span', { class: 'legend maybe' }, '~ peut-être') : null, h('span', { class: 'legend no' }, '✕ non'))) : null;
 
     fill(tableBox,
       allYes,
@@ -648,7 +688,7 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     isAdmin ? adminPanel(poll, adminToken, reload) : null,
     bestOpts.length ? h('div', { class: 'best-box' },
       h('span', { class: 'best-label' }, bestOpts.length > 1 ? 'Meilleurs créneaux' : 'Meilleur créneau'),
-      h('span', null, bestOpts.map((o) => optionText(o)).join(' · ')),
+      h('span', { class: 'best-opts' }, bestOpts.map((o) => optionName(options.indexOf(o))).join(', ')),
       h('span', { class: 'muted' }, ` (${totals[options.indexOf(bestOpts[0])].yes} oui)`)) : null,
     h('section', { class: 'card card-flush' }, tableBox),
     commentsBox,
@@ -707,7 +747,7 @@ function adminPanel(poll, token, reload) {
 function exportCsv(poll) {
   const esc = (s) => `"${String(s ?? '').replace(/"/g, '""')}"`;
   const label = { yes: 'Oui', maybe: 'Peut-être', no: 'Non' };
-  const lines = [['Participant', ...poll.options.map(optionText), 'Commentaire'].map(esc).join(';')];
+  const lines = [['Participant', ...poll.options.map((o, i) => `${optionName(i)} – ${optionText(o)}`), 'Commentaire'].map(esc).join(';')];
   for (const v of poll.votes) {
     lines.push([v.name, ...poll.options.map((o) => label[v.choices?.[o.id]] || ''), v.comment].map(esc).join(';'));
   }
