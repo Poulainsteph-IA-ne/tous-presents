@@ -138,7 +138,7 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .btn-grad { background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(162, 28, 175, .25); }
 .btn-grad:hover { filter: brightness(1.05) saturate(1.1); }
 .lead { font-size: 1.12rem; color: var(--muted); max-width: 640px; margin: 0 auto 24px; }
-.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 20px 0 28px; }
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; margin: 28px 0 40px; }
 .feature {
   background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 22px;
   position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px;
