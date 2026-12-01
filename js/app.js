@@ -93,11 +93,19 @@ function nav() {
     h('a', { href: '#/mes-sondages', class: 'nav-link' }, 'Mes sondages'),
     answering ? null : h('a', { href: '#/nouveau', class: 'btn btn-primary btn-sm' }, '+ Nouveau'),
     h('span', { class: 'nav-user', title: u.email }, u.email),
-    h('button', { type: 'button', class: 'btn btn-link btn-sm', onclick: async () => {
+    h('button', { type: 'button', class: 'icon-btn nav-logout', title: 'Se déconnecter', 'aria-label': 'Se déconnecter', onclick: async () => {
       await auth.signOut();
       toast('Vous êtes déconnecté');
       if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/';
-    } }, 'Déconnexion'));
+    } }, logoutIcon()));
+}
+
+function logoutIcon() {
+  const span = document.createElement('span');
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M10 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3"/><path d="M15 8l4 4-4 4"/><path d="M19 12H9"/></svg>';
+  return span;
 }
 
 /** Renvoie vers la connexion si besoin ; retourne true si l'utilisateur est connecté. */
