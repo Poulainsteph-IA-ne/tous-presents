@@ -125,7 +125,7 @@ function newDraft() {
       propositions: [{ slots: [{ dow: 1, start: '18:00', end: '20:00' }] }],
       start: nextMonday(), endMode: 'weeks', end: '', weeks: 8, interval: 1, excluded: [], granularity: 'pattern',
     },
-    allowMaybe: true, deadline: '',
+    allowMaybe: true, allowComments: true, deadline: '',
   };
 }
 
@@ -156,7 +156,7 @@ function renderCreate() {
     if (!d.title.trim()) { errBox.textContent = 'Donnez un titre au sondage.'; return; }
     const { options, error } = buildOptions(d);
     if (error) { errBox.textContent = error; return; }
-    const settings = { allowMaybe: d.allowMaybe, deadline: d.deadline || null, mode: d.mode };
+    const settings = { allowMaybe: d.allowMaybe, allowComments: d.allowComments, deadline: d.deadline || null, mode: d.mode };
     if (d.mode === 'recurring') {
       const range = computeRange(d.rec);
       settings.recurrence = { from: range.from, to: range.to, interval: Number(d.rec.interval) || 1, granularity: d.rec.granularity, excluded: d.rec.excluded };
@@ -194,6 +194,7 @@ function renderCreate() {
       h('section', { class: 'card stack' },
         h('h2', null, '3. Réglages'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.allowMaybe, onchange: (e) => { d.allowMaybe = e.target.checked; } }), ' Autoriser la réponse « Peut-être »'),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.allowComments, onchange: (e) => { d.allowComments = e.target.checked; } }), ' Activer les commentaires des participants'),
         field('Date limite de réponse (facultatif)', h('input', { type: 'date', min: todayISO(), onchange: (e) => { d.deadline = e.target.value; } }), 'Après cette date, le sondage est automatiquement clos.')),
       errBox,
       h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'btn btn-primary btn-lg' }, 'Créer le sondage'))),
@@ -370,6 +371,7 @@ function pollView(poll, adminToken) {
   const isAdmin = !!adminToken;
   const closed = isPollClosed(poll);
   const allowMaybe = poll.settings?.allowMaybe !== false;
+  const allowComments = poll.settings?.allowComments !== false;
   const myTokens = store.get('tp_votes', {});
   const tokenFor = (vote) => adminToken || myTokens[vote.id];
   const options = poll.options || [];
@@ -519,7 +521,7 @@ function pollView(poll, adminToken) {
             totals.map((t) => h('td', { class: `total ${best > 0 && t.score === best ? 'best' : ''}` },
               h('b', null, t.yes), h('span', { class: 'muted' }, ' ✓'),
               allowMaybe && t.maybe ? h('div', { class: 'small muted' }, `+${t.maybe} ~`) : null)))))),
-      !closed ? h('label', { class: 'field comment-field' }, h('span', { class: 'field-label' }, 'Commentaire (facultatif)'),
+      !closed && allowComments ? h('label', { class: 'field comment-field' }, h('span', { class: 'field-label' }, 'Commentaire (facultatif)'),
         h('textarea', { rows: 2, maxlength: 1000, value: form.comment, oninput: (e) => { form.comment = e.target.value; } })) : null);
   };
 
@@ -527,7 +529,7 @@ function pollView(poll, adminToken) {
   const bestOpts = best > 0 ? options.filter((_, i) => totals[i].score === best) : [];
   const recap = poll.settings?.recurrence;
 
-  const comments = votes.filter((v) => v.comment);
+  const comments = allowComments ? votes.filter((v) => v.comment) : [];
   fill(commentsBox, comments.length ? h('section', { class: 'card' },
     h('h2', null, 'Commentaires'),
     h('ul', { class: 'comments' }, comments.map((v) => h('li', null, h('strong', null, v.name), h('p', null, multiline(v.comment)))))) : null);
@@ -558,13 +560,13 @@ function pollView(poll, adminToken) {
 /* ---------- Panneau d'administration ---------- */
 
 function adminPanel(poll, token, reload) {
-  const st = { title: poll.title, description: poll.description || '', deadline: poll.settings?.deadline || '', closed: !!poll.closed };
+  const st = { title: poll.title, description: poll.description || '', deadline: poll.settings?.deadline || '', closed: !!poll.closed, allowComments: poll.settings?.allowComments !== false };
   const saveBtn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Enregistrer');
   const update = async (patch, okMsg) => {
     try {
       await api.adminUpdatePoll(poll.id, token, {
         title: patch.title ?? st.title, description: patch.description ?? st.description,
-        settings: { ...poll.settings, deadline: (patch.deadline ?? st.deadline) || null },
+        settings: { ...poll.settings, deadline: (patch.deadline ?? st.deadline) || null, allowComments: st.allowComments },
         closed: patch.closed ?? st.closed,
       });
       toast(okMsg);
@@ -596,6 +598,7 @@ function adminPanel(poll, token, reload) {
         field('Titre', h('input', { type: 'text', maxlength: 200, value: st.title, oninput: (e) => { st.title = e.target.value; } })),
         field('Date limite de réponse', h('input', { type: 'date', value: st.deadline, onchange: (e) => { st.deadline = e.target.value; } }))),
       field('Description', h('textarea', { rows: 3, maxlength: 5000, value: st.description, oninput: (e) => { st.description = e.target.value; } })),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.allowComments, onchange: (e) => { st.allowComments = e.target.checked; } }), ' Activer les commentaires des participants'),
       h('p', { class: 'hint' }, 'Vous pouvez modifier ou supprimer n\'importe quelle réponse avec les boutons ✎ et 🗑 du tableau.'),
       h('div', { class: 'actions left' },
         saveBtn,
