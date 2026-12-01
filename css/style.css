@@ -200,7 +200,9 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 table.votes thead th.corner { vertical-align: top; position: relative; padding-bottom: 34px; }
 .recap { color: var(--muted); font-size: .85rem; font-weight: 600; line-height: 1.4; white-space: normal; }
 .corner-count { position: absolute; left: 8px; bottom: 8px; color: var(--muted); font-size: .85rem; }
-.best-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; background: var(--yes-bg); border: 1px solid #b9e3c8; color: #14552f; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
+.best-medal { display: inline-grid; place-items: center; color: #c98a00; }
+.best-medal svg { display: block; }
+.best-box { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; gap: 6px 10px; align-items: center; background: var(--yes-bg); border: 1px solid #b9e3c8; color: #14552f; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
 .best-label { font-weight: 800; text-transform: uppercase; font-size: .75rem; letter-spacing: .05em; }
 .admin summary { cursor: pointer; margin-bottom: 4px; }
 .admin[open] summary { margin-bottom: 14px; }
@@ -217,8 +219,10 @@ table.votes th.who {
 }
 table.votes thead th { vertical-align: bottom; background: #faf8fd; }
 table.votes thead th.who { background: #faf8fd; color: var(--muted); font-size: .85rem; }
+table.votes thead th.opt { vertical-align: top; }
 th.opt { min-width: 86px; font-weight: 400; }
-th.opt-pattern { min-width: 150px; }
+th.opt-pattern { min-width: 150px; position: relative; padding-bottom: 44px !important; }
+th.opt-pattern .sessions-btn { position: absolute; left: 0; right: 0; bottom: 10px; margin: 0 auto; width: max-content; }
 th.opt.best { background: var(--yes-bg) !important; }
 .opt-month { font-size: .72rem; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
 .opt-day { display: flex; flex-direction: column; line-height: 1.1; }
@@ -227,8 +231,6 @@ th.opt.best { background: var(--yes-bg) !important; }
 .opt-sub { font-size: .8rem; color: var(--muted); }
 .opt-slot { display: flex; flex-direction: column; line-height: 1.2; margin-bottom: 4px; }
 .opt-slot span { font-size: .85rem; }
-.opt-dates summary { font-size: .8rem; color: var(--brand); cursor: pointer; }
-.opt-dates ul { list-style: none; padding: 0; margin: 4px 0 0; font-size: .78rem; text-align: left; max-height: 160px; overflow: auto; white-space: nowrap; }
 .who-name { display: inline-flex; align-items: center; gap: 6px; word-break: break-word; }
 .who-tools { float: right; white-space: nowrap; }
 .tag { font-size: .7rem; background: var(--accent-soft); color: #b04a00; border-radius: 6px; padding: 1px 6px; font-weight: 700; }
@@ -238,9 +240,10 @@ td.cell.maybe { background: var(--maybe-bg); color: var(--maybe); }
 td.cell.no { background: var(--no-bg); color: var(--no); }
 td.cell.none { color: #c4bcd2; }
 tr.edit-row th, tr.edit-row td { background: #faf8fd; }
-.who-edit { display: flex; align-items: center; gap: 6px; }
-.who-edit input { flex: 1; min-width: 90px; }
+.who-edit { display: grid; grid-template-columns: minmax(90px, 1fr) auto auto; align-items: center; gap: 6px; }
+.who-edit input { min-width: 0; }
 .who-edit .btn { flex: none; }
+.who-edit .who-quick { grid-column: 1; grid-row: 2; justify-self: end; margin-top: 0; }
 .who-actions { display: flex; gap: 4px; align-items: center; }
 .vote-btn {
   width: 44px; height: 40px; border-radius: 10px; border: 2px dashed #cdc5dc; background: #fff; cursor: pointer;
@@ -348,7 +351,7 @@ th.opt.best .opt-letter { background: #fff; color: var(--yes); }
 
 /* Bouton « N séances » et cartouche de détail */
 .sessions-btn {
-  margin-top: 6px; font: inherit; font-size: .78rem; font-weight: 700; color: var(--brand); cursor: pointer;
+  margin-top: 0; font: inherit; font-size: .78rem; font-weight: 700; color: var(--brand); cursor: pointer;
   background: #fff; border: 1px solid #dccff9; border-radius: 999px; padding: 3px 10px;
   transition: transform .2s cubic-bezier(.2, .8, .2, 1), background .15s, border-color .15s;
 }
@@ -365,6 +368,12 @@ th.opt.best .opt-letter { background: #fff; color: var(--yes); }
 .sess-day { font-weight: 600; }
 .sess-time { color: var(--muted); white-space: nowrap; }
 .modal.sessions > .hint { padding: 0 22px 16px; }
+
+/* Modification des créneaux (administration) */
+.slots-admin { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #faf8fd; }
+.slots-admin-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.slots-admin-bar .hint { margin-top: 2px; }
+.slots-edit > strong { font-size: 1.05rem; }
 
 /* Tout oui / Tout non dans la ligne d'édition */
 .who-quick { display: flex; gap: 6px; margin-top: 6px; }

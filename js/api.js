@@ -134,6 +134,7 @@ const remote = {
     p_id: pollId, p_token: token || '', p_title: p.title, p_description: p.description, p_settings: p.settings, p_closed: p.closed,
   }),
   adminDeletePoll: (pollId, token) => rpc('admin_delete_poll', { p_id: pollId, p_token: token || '' }),
+  adminSetOptions: (pollId, token, options, settings) => rpc('admin_set_options', { p_id: pollId, p_token: token || '', p_options: options, p_settings: settings }),
 };
 
 /* ---------- Mode démo : même interface, stockage dans localStorage ---------- */
@@ -251,6 +252,20 @@ const local = {
     const p = db.polls[pollId];
     if (!canAdmin(p, token)) throw new Error('Seul le créateur du sondage peut l\'administrer');
     Object.assign(p, { title: u.title, description: u.description, settings: u.settings, closed: !!u.closed });
+    save(db);
+    return true;
+  }),
+  adminSetOptions: (pollId, token, options, settings) => later(() => {
+    const db = load();
+    const p = db.polls[pollId];
+    if (!canAdmin(p, token)) throw new Error('Seul le créateur du sondage peut l\'administrer');
+    const hasVotes = db.votes.some((v) => v.poll_id === pollId);
+    const same = (a, b) => JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(b).sort());
+    if (hasVotes && !p.options.every((o) => options.some((n) => n.id === o.id && same(n, o)))) {
+      throw new Error('Des participants ont déjà répondu : les créneaux existants ne peuvent plus être modifiés.');
+    }
+    p.options = options;
+    p.settings = settings;
     save(db);
     return true;
   }),

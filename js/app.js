@@ -1,6 +1,6 @@
 import { api, auth, isDemo, currentUser } from './api.js';
 import {
-  DAYS, buildOptions, computeRange, patternDates, nextMonday, todayISO,
+  DAYS, buildOptions, computeRange, patternDates, occurrences, nextMonday, todayISO,
   fmtDateLong, fmtDateMedium, fmtDateNum, fmtMonth, fmtSlotTime, slotLabel, intervalLabel, rangeLabel, optionText,
   parseISO, isoDow, toISO, addDays,
 } from './recurrence.js';
@@ -171,6 +171,16 @@ function nav() {
     } }, logoutIcon()));
 }
 
+function medalIcon() {
+  const span = document.createElement('span');
+  span.className = 'best-medal';
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M8 2.5l2.6 6"/><path d="M16 2.5l-2.6 6"/><path d="M6 2.5h4l2 4 2-4h4"/>'
+    + '<circle cx="12" cy="15" r="6.5"/><path d="M12 11.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z"/></svg>';
+  return span;
+}
+
 function trashIcon() {
   const span = document.createElement('span');
   span.setAttribute('aria-hidden', 'true');
@@ -253,19 +263,15 @@ function newDraft() {
   };
 }
 
-function renderCreate() {
-  if (!requireLogin()) return;
-  const d = newDraft();
+/** Éditeur complet des créneaux (onglets récurrents / dates + aperçu). */
+function slotsEditor(d) {
   const modeBox = h('div');
   const preview = h('div', { class: 'preview' });
-  const errBox = h('p', { class: 'error', role: 'alert' });
-
   const refreshPreview = () => fill(preview, previewView(d));
   const refreshMode = () => {
     fill(modeBox, d.mode === 'dates' ? datesEditor(d, refreshMode, refreshPreview) : recurringEditor(d, refreshMode, refreshPreview));
     refreshPreview();
   };
-
   const tab = (mode, label, sub) => h('button', {
     type: 'button', role: 'tab', class: `tab ${d.mode === mode ? 'active' : ''}`, 'aria-selected': String(d.mode === mode),
     onclick: (e) => {
@@ -274,6 +280,30 @@ function renderCreate() {
       refreshMode();
     },
   }, h('strong', null, label), h('small', null, sub));
+  const node = h('div', { class: 'stack' },
+    h('div', { class: 'tabs', role: 'tablist' },
+      tab('recurring', 'Créneaux récurrents', 'jours + heures répétés chaque semaine'),
+      tab('dates', 'Dates précises', 'quelques jours au calendrier')),
+    modeBox,
+    preview);
+  refreshMode();
+  return node;
+}
+
+/** Réglages « recurrence » à enregistrer avec le sondage. */
+function recurrenceSettings(d) {
+  if (d.mode !== 'recurring') return null;
+  const range = computeRange(d.rec);
+  return {
+    from: range.from, to: range.to, interval: Number(d.rec.interval) || 1, granularity: d.rec.granularity, excluded: d.rec.excluded,
+    propositions: d.rec.propositions.map((p) => ({ slots: p.slots.filter((x) => x.dow).map((x) => ({ dow: Number(x.dow), start: x.start || '', end: x.end || '' })) })).filter((p) => p.slots.length),
+  };
+}
+
+function renderCreate() {
+  if (!requireLogin()) return;
+  const d = newDraft();
+  const errBox = h('p', { class: 'error', role: 'alert' });
 
   const submit = async (e) => {
     e.preventDefault();
@@ -282,10 +312,7 @@ function renderCreate() {
     const { options, error } = buildOptions(d);
     if (error) { errBox.textContent = error; return; }
     const settings = { allowMaybe: d.allowMaybe, allowComments: d.allowComments, deadline: d.deadline || null, mode: d.mode };
-    if (d.mode === 'recurring') {
-      const range = computeRange(d.rec);
-      settings.recurrence = { from: range.from, to: range.to, interval: Number(d.rec.interval) || 1, granularity: d.rec.granularity, excluded: d.rec.excluded };
-    }
+    if (d.mode === 'recurring') settings.recurrence = recurrenceSettings(d);
     const btn = e.submitter || e.target.querySelector('button[type=submit]');
     btn.disabled = true; btn.textContent = 'Création…';
     try {
@@ -308,11 +335,7 @@ function renderCreate() {
         field('Votre nom (facultatif)', h('input', { type: 'text', maxlength: 80, value: d.author, oninput: (e) => { d.author = e.target.value; } }))),
       h('section', { class: 'card stack' },
         h('h2', null, '2. Les créneaux proposés'),
-        h('div', { class: 'tabs', role: 'tablist' },
-          tab('recurring', 'Créneaux récurrents', 'jours + heures répétés chaque semaine'),
-          tab('dates', 'Dates précises', 'quelques jours au calendrier')),
-        modeBox,
-        preview),
+        slotsEditor(d)),
       h('section', { class: 'card stack' },
         h('h2', null, '3. Réglages'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: d.allowMaybe, onchange: (e) => { d.allowMaybe = e.target.checked; } }), ' Autoriser la réponse « Peut-être »'),
@@ -321,7 +344,6 @@ function renderCreate() {
       errBox,
       h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'btn btn-primary btn-lg' }, 'Créer le sondage'))),
   ));
-  refreshMode();
 }
 
 function field(label, control, hint) {
@@ -369,9 +391,9 @@ function datesEditor(d, refresh, refreshPreview) {
 }
 
 /* Éditeur « créneaux récurrents » */
-function recurringEditor(d, refresh, refreshPreview) {
+function recurringEditor(d, refresh, refreshPreview, opts = {}) {
   const r = d.rec;
-  const letter = (i) => String.fromCharCode(65 + i);
+  const letter = (i) => optionLetter(i + (opts.letterOffset || 0));
 
   const slotRow = (p, s, si) => h('div', { class: 'slot-row' },
     h('select', { 'aria-label': 'Jour', onchange: (e) => { s.dow = Number(e.target.value); refreshPreview(); }, value: String(s.dow) },
@@ -384,7 +406,7 @@ function recurringEditor(d, refresh, refreshPreview) {
   const propCard = (p, pi) => h('div', { class: 'prop' },
     h('div', { class: 'prop-head' },
       h('span', { class: 'prop-badge' }, letter(pi)),
-      h('strong', null, `Proposition ${letter(pi)}`),
+      h('strong', null, `Option ${letter(pi)}`),
       h('span', { class: 'muted small' }, p.slots.length > 1 ? `combinaison de ${p.slots.length} jours/horaires` : 'un jour/horaire'),
       r.propositions.length > 1 ? removeBtn('Retirer cette proposition', () => { r.propositions.splice(pi, 1); refresh(); }) : null),
     p.slots.map((s, si) => slotRow(p, s, si)),
@@ -400,11 +422,16 @@ function recurringEditor(d, refresh, refreshPreview) {
 
   const exInput = h('input', { type: 'date', 'aria-label': 'Date à exclure' });
 
-  return h('div', { class: 'stack' },
-    h('p', { class: 'hint' }, 'Une proposition peut combiner plusieurs jours, par exemple « lundi 18h–20h + jeudi 19h–21h ». Elle se répète chaque semaine entre les bornes ci-dessous. Ajoutez plusieurs propositions pour les mettre en concurrence.'),
+  const propsBlock = [
     r.propositions.map(propCard),
     h('div', { class: 'row-actions' },
       h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => { r.propositions.push({ slots: [{ dow: 2, start: '18:00', end: '20:00' }] }); refresh(); } }, '+ Ajouter une proposition')),
+  ];
+  if (opts.onlyPropositions) return h('div', { class: 'stack' }, propsBlock);
+
+  return h('div', { class: 'stack' },
+    h('p', { class: 'hint' }, 'Une proposition peut combiner plusieurs jours, par exemple « lundi 18h–20h + jeudi 19h–21h ». Elle se répète chaque semaine entre les bornes ci-dessous. Ajoutez plusieurs propositions pour les mettre en concurrence.'),
+    propsBlock,
     h('fieldset', { class: 'bounds' },
       h('legend', null, 'Répétition et bornes'),
       h('div', { class: 'grid2' },
@@ -511,7 +538,12 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
 
   // État d'édition : null = nouvelle réponse, sinon id du vote modifié
   let editing = null;
-  let form = { name: store.get('tp_name', ''), choices: {}, comment: '' };
+  // Nom proposé par défaut, sauf s'il a déjà répondu à ce sondage
+  const defaultName = () => {
+    const n = store.get('tp_name', '');
+    return votes.some((v) => normName(v.name) === normName(n)) ? '' : n;
+  };
+  let form = { name: defaultName(), choices: {}, comment: '' };
   const tableBox = h('div');
   const commentsBox = h('div');
 
@@ -607,10 +639,10 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     return h('tr', { class: 'edit-row' },
       h('th', { scope: 'row', class: 'who' },
         h('div', { class: 'who-edit' }, nameInput, btn,
-          editing ? h('button', { type: 'button', class: 'icon-btn', title: 'Annuler', 'aria-label': 'Annuler la modification', onclick: () => { editing = null; form = { name: store.get('tp_name', ''), choices: {}, comment: '' }; drawTable(); } }, '×') : null),
+          editing ? h('button', { type: 'button', class: 'icon-btn', title: 'Annuler', 'aria-label': 'Annuler la modification', onclick: () => { editing = null; form = { name: defaultName(), choices: {}, comment: '' }; drawTable(); } }, '×') : null,
         h('div', { class: 'who-quick' },
           h('button', { type: 'button', class: 'quick-btn yes', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'yes'; }); drawTable(); } }, '✓ Tout oui'),
-          h('button', { type: 'button', class: 'quick-btn no', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'no'; }); drawTable(); } }, '✕ Tout non'))),
+          h('button', { type: 'button', class: 'quick-btn no', onclick: () => { options.forEach((o) => { form.choices[o.id] = 'no'; }); drawTable(); } }, '✕ Tout non')))),
       options.map((o) => {
         const c = form.choices[o.id];
         const k = CHOICES[c] ? c : null;
@@ -687,6 +719,7 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
 ),
     isAdmin ? adminPanel(poll, adminToken, reload) : null,
     bestOpts.length ? h('div', { class: 'best-box' },
+      medalIcon(),
       h('span', { class: 'best-label' }, bestOpts.length > 1 ? 'Meilleurs créneaux' : 'Meilleur créneau'),
       h('span', { class: 'best-opts' }, bestOpts.map((o) => optionName(options.indexOf(o))).join(', ')),
       h('span', { class: 'muted' }, ` (${totals[options.indexOf(bestOpts[0])].yes} oui)`)) : null,
@@ -697,6 +730,186 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
       canAdmin ? h('a', { class: 'btn btn-primary', href: adminToken ? `#/admin/${poll.id}/${adminToken}` : `#/admin/${poll.id}` }, 'Administrer') : null) : null,
   ));
   drawTable();
+}
+
+/* ---------- Modification des créneaux (administration) ---------- */
+
+/** Reconstitue un brouillon d'édition à partir d'un sondage existant. */
+function draftFromPoll(poll) {
+  const d = newDraft();
+  const rec = poll.settings?.recurrence;
+  const opts = poll.options || [];
+  const asDates = () => {
+    d.mode = 'dates';
+    const map = new Map();
+    for (const o of opts.filter((x) => x.kind === 'date')) {
+      if (!map.has(o.date)) map.set(o.date, []);
+      if (o.start || o.end) map.get(o.date).push({ start: o.start, end: o.end });
+    }
+    d.dates = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([date, times]) => ({ date, times }));
+    if (!d.dates.length) d.dates = [{ date: '', times: [] }];
+  };
+  if (!rec) { asDates(); return d; }
+  const props = rec.granularity === 'pattern'
+    ? opts.filter((o) => o.kind === 'pattern').map((o) => ({ slots: o.slots.map((x) => ({ ...x })) }))
+    : (rec.propositions || []).map((p) => ({ slots: p.slots.map((x) => ({ ...x })) }));
+  if (!props.length) { asDates(); return d; }
+  d.mode = 'recurring';
+  d.rec = { propositions: props, start: rec.from, endMode: 'date', end: rec.to, weeks: 8, interval: rec.interval || 1, excluded: [...(rec.excluded || [])], granularity: rec.granularity };
+  return d;
+}
+
+const optKey = (o) => (o.kind === 'pattern' ? `p|${JSON.stringify(o.slots.map((x) => [x.dow, x.start, x.end]))}` : `d|${o.date}|${o.start}|${o.end}`);
+
+/** Ajoute des options à la liste existante sans toucher aux options déjà présentes. */
+function mergeOptions(existing, added) {
+  const seen = new Set(existing.map(optKey));
+  let next = existing.reduce((m, o) => Math.max(m, parseInt(String(o.id).replace(/\D/g, ''), 10) || 0), 0) + 1;
+  const fresh = [];
+  for (const o of added) {
+    const k = optKey(o);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const { id, ...rest } = o;
+    fresh.push({ id: `o${next++}`, ...rest });
+  }
+  const all = [...existing, ...fresh];
+  const dates = all.filter((o) => o.kind === 'date').sort((a, b) => (a.date + a.start + a.end).localeCompare(b.date + b.start + b.end));
+  const patterns = all.filter((o) => o.kind === 'pattern');
+  return { options: [...patterns, ...dates], added: fresh.length };
+}
+
+function slotsAdmin(poll, token, reload) {
+  const box = h('div', { class: 'slots-admin' });
+  const votes = (poll.votes || []).length;
+  const rec = poll.settings?.recurrence;
+  const isPattern = rec && rec.granularity === 'pattern';
+
+  const save = async (btn, options, settings, okMsg) => {
+    btn.disabled = true;
+    try {
+      await api.adminSetOptions(poll.id, token, options, settings);
+      toast(okMsg);
+      await reload();
+    } catch (err) {
+      toast(err.message, 'err');
+      btn.disabled = false;
+    }
+  };
+
+  const closed = () => fill(box,
+    h('div', { class: 'slots-admin-bar' },
+      h('div', null,
+        h('strong', null, 'Créneaux proposés'),
+        h('p', { class: 'hint' }, votes
+          ? `${votes} participant${votes > 1 ? 's ont' : ' a'} déjà répondu : les créneaux existants sont verrouillés, mais vous pouvez en ajouter${isPattern ? '' : ' ou prolonger la période'}.`
+          : 'Personne n\'a encore répondu : vous pouvez tout modifier.')),
+      h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => (votes ? openAdd() : openFull()) }, votes ? '+ Ajouter des créneaux' : 'Modifier les créneaux')));
+
+  // Aucun vote : édition complète
+  const openFull = () => {
+    const d = draftFromPoll(poll);
+    const err = h('p', { class: 'error', role: 'alert' });
+    const btn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Enregistrer les créneaux');
+    btn.addEventListener('click', () => {
+      err.textContent = '';
+      const { options, error } = buildOptions(d);
+      if (error) { err.textContent = error; return; }
+      const settings = { ...poll.settings, mode: d.mode, recurrence: recurrenceSettings(d) };
+      if (!settings.recurrence) delete settings.recurrence;
+      save(btn, options, settings, 'Créneaux mis à jour');
+    });
+    fill(box, h('div', { class: 'stack slots-edit' },
+      h('strong', null, 'Modifier les créneaux'),
+      slotsEditor(d), err,
+      h('div', { class: 'actions left' }, btn, h('button', { type: 'button', class: 'btn btn-ghost', onclick: closed }, 'Annuler'))));
+  };
+
+  // Des votes existent : ajouts uniquement
+  const openAdd = () => {
+    const err = h('p', { class: 'error', role: 'alert' });
+    const btn = h('button', { type: 'button', class: 'btn btn-primary' }, 'Ajouter');
+    const preview = h('div', { class: 'preview' });
+    const parts = [];
+    let compute;
+
+    if (isPattern) {
+      // Nouvelles propositions sur la même période
+      const d = { mode: 'recurring', rec: { propositions: [{ slots: [{ dow: 3, start: '18:00', end: '20:00' }] }], start: rec.from, endMode: 'date', end: rec.to, interval: rec.interval, excluded: rec.excluded || [], granularity: 'pattern' } };
+      const area = h('div');
+      const nbExisting = poll.options.filter((o) => o.kind === 'pattern').length;
+      const refreshPreview = () => fill(preview, addPreview());
+      const refresh = () => { fill(area, recurringEditor(d, refresh, refreshPreview, { onlyPropositions: true, letterOffset: nbExisting })); refreshPreview(); };
+      compute = () => {
+        const { options, error } = buildOptions(d);
+        return error ? { error } : { added: options, settings: poll.settings };
+      };
+      parts.push(h('p', { class: 'hint' }, `Nouvelles options répétées ${intervalLabel(rec.interval)} ${rangeLabel(rec.from, rec.to)}. La période ne peut plus changer : les participants se sont engagés sur celle-ci.`), area);
+      setTimeout(refresh);
+    } else {
+      // Dates supplémentaires + prolongation de la récurrence (séance par séance)
+      const d = { mode: 'dates', dates: [{ date: '', times: [] }] };
+      const area = h('div');
+      const props = rec?.propositions || [];
+      let extendTo = '';
+      const refreshPreview = () => fill(preview, addPreview());
+      const refresh = () => { fill(area, datesEditor(d, refresh, refreshPreview)); refreshPreview(); };
+      compute = () => {
+        let added = [];
+        const dated = d.dates.filter((x) => x.date);
+        if (dated.length) {
+          const res = buildOptions({ mode: 'dates', dates: dated });
+          if (res.error) return { error: res.error };
+          added = res.options;
+        }
+        let settings = poll.settings;
+        if (extendTo) {
+          if (extendTo <= rec.to) return { error: 'La nouvelle date de fin doit être après la fin actuelle.' };
+          const occ = props.flatMap((p) => occurrences(p.slots, { from: rec.from, to: extendTo }, { interval: rec.interval, excluded: rec.excluded }))
+            .filter((x) => x.date > rec.to)
+            .map((x) => ({ kind: 'date', date: x.date, start: x.start, end: x.end }));
+          added = added.concat(occ);
+          settings = { ...poll.settings, recurrence: { ...rec, to: extendTo } };
+        }
+        if (!added.length) return { error: extendTo ? 'Aucune nouvelle séance dans la période ajoutée.' : 'Ajoutez au moins une date.' };
+        return { added, settings };
+      };
+      if (rec && props.length) {
+        parts.push(h('fieldset', { class: 'bounds' },
+          h('legend', null, 'Prolonger la récurrence'),
+          field(`Nouvelle date de fin (actuellement le ${fmtDateNum(rec.to)})`,
+            h('input', { type: 'date', min: rec.to, onchange: (e) => { extendTo = e.target.value; refreshPreview(); } }),
+            'Les séances supplémentaires sont ajoutées comme nouvelles colonnes.')));
+      }
+      parts.push(h('strong', { class: 'small' }, 'Dates supplémentaires'), area);
+      setTimeout(refresh);
+    }
+
+    const addPreview = () => {
+      const res = compute();
+      if (res.error) return h('div', { class: 'preview-box warn' }, res.error);
+      const { added } = mergeOptions(poll.options, res.added);
+      return h('div', { class: 'preview-box' }, h('strong', null, 'Aperçu : '), `${added} nouvelle${added > 1 ? 's' : ''} colonne${added > 1 ? 's' : ''} (les doublons sont ignorés).`);
+    };
+
+    btn.addEventListener('click', () => {
+      err.textContent = '';
+      const res = compute();
+      if (res.error) { err.textContent = res.error; return; }
+      const merged = mergeOptions(poll.options, res.added);
+      if (!merged.added) { err.textContent = 'Ces créneaux existent déjà.'; return; }
+      save(btn, merged.options, res.settings, `${merged.added} créneau${merged.added > 1 ? 'x' : ''} ajouté${merged.added > 1 ? 's' : ''}`);
+    });
+
+    fill(box, h('div', { class: 'stack slots-edit' },
+      h('strong', null, 'Ajouter des créneaux'),
+      h('p', { class: 'hint' }, '🔒 Les créneaux existants restent inchangés pour ne pas fausser les réponses déjà saisies.'),
+      parts, preview, err,
+      h('div', { class: 'actions left' }, btn, h('button', { type: 'button', class: 'btn btn-ghost', onclick: closed }, 'Annuler'))));
+  };
+
+  closed();
+  return box;
 }
 
 /* ---------- Panneau d'administration ---------- */
@@ -736,6 +949,7 @@ function adminPanel(poll, token, reload) {
         field('Date limite de réponse', h('input', { type: 'date', value: st.deadline, onchange: (e) => { st.deadline = e.target.value; } }))),
       field('Description', h('textarea', { rows: 3, maxlength: 5000, value: st.description, oninput: (e) => { st.description = e.target.value; } })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: st.allowComments, onchange: (e) => { st.allowComments = e.target.checked; } }), ' Activer les commentaires des participants'),
+      slotsAdmin(poll, token, reload),
       h('p', { class: 'hint' }, 'Vous pouvez modifier ou supprimer n\'importe quelle réponse avec les boutons ✎ et 🗑 du tableau.'),
       h('div', { class: 'actions left' },
         saveBtn,
