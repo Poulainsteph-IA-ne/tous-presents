@@ -196,7 +196,9 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .badge.open { background: var(--yes-bg); color: var(--yes); }
 .badge.closed { background: var(--no-bg); color: var(--no); }
 .desc { max-width: 760px; }
-.recap { display: inline-block; background: var(--accent-soft); color: #b04a00; padding: 6px 12px; border-radius: 10px; font-weight: 600; font-size: .92rem; }
+.recap { background: var(--accent-soft); color: #b04a00; padding: 8px 10px; border-radius: 10px; font-weight: 600; font-size: .82rem; line-height: 1.35; white-space: normal; margin-bottom: 10px; }
+table.votes thead th.corner { vertical-align: bottom; }
+.corner-count { color: var(--muted); font-size: .85rem; }
 .best-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; background: var(--yes-bg); border: 1px solid #b9e3c8; color: #14552f; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
 .best-label { font-weight: 800; text-transform: uppercase; font-size: .75rem; letter-spacing: .05em; }
 .admin summary { cursor: pointer; margin-bottom: 4px; }
@@ -246,9 +248,14 @@ tr.edit-row th, tr.edit-row td { background: #faf8fd; }
 .vote-btn.yes { background: var(--yes-bg); color: var(--yes); border: 2px solid var(--yes); }
 .vote-btn.maybe { background: var(--maybe-bg); color: var(--maybe); border: 2px solid var(--maybe); }
 .vote-btn.no { background: var(--no-bg); color: var(--no); border: 2px solid #d99a98; }
-tfoot td.total { font-size: 1rem; }
-tfoot td.total.best { background: var(--yes-bg); color: var(--yes); }
-tfoot th, tfoot td { border-bottom: none !important; }
+/* Ligne Total : nettement séparée des participants */
+tr.total-row th, tr.total-row td { background: var(--brand-soft) !important; border-top: 2px solid var(--brand); border-bottom: none !important; padding-top: 12px; padding-bottom: 12px; }
+tr.total-row th.who { color: var(--brand-2); }
+.total-label { display: block; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.total-hint { display: block; font-size: .75rem; font-weight: 500; color: var(--muted); }
+tfoot td.total { font-size: 1.15rem; color: var(--brand-2); }
+tfoot td.total b { font-size: 1.3rem; }
+tr.total-row td.total.best { background: var(--yes-bg) !important; color: var(--yes); box-shadow: inset 0 3px 0 var(--yes); }
 .comment-field { padding: 12px 14px; border-top: 1px solid var(--line); }
 .comments { list-style: none; padding: 0; margin: 0; }
 .comments li { border-top: 1px solid var(--line); padding: 10px 0; }
