@@ -195,7 +195,7 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .badge { font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ece6f6; color: var(--muted); }
 .badge.open { background: var(--yes-bg); color: var(--yes); }
 .badge.closed { background: var(--no-bg); color: var(--no); }
-.desc { max-width: 760px; }
+.desc { max-width: none; width: 100%; }
 /* Cadre en haut à gauche du tableau : récap en haut, nombre de participants en bas */
 table.votes thead th.corner { vertical-align: top; position: relative; padding-bottom: 34px; }
 .recap { color: var(--muted); font-size: .85rem; font-weight: 600; line-height: 1.4; white-space: normal; }
