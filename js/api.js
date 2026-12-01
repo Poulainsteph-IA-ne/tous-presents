@@ -161,6 +161,8 @@ function canAdmin(p, token) {
 function canEdit(db, vote, token) {
   const poll = db.polls[vote.poll_id];
   if (canAdmin(poll, token)) return 'admin';
+  const u = currentUser();
+  if (u && vote.user_id === u.id && poll && !isClosed(poll)) return 'owner';
   if (token && vote.edit_token === token && poll && !isClosed(poll)) return 'owner';
   return null;
 }
@@ -206,7 +208,8 @@ const local = {
     const p = db.polls[id];
     if (!p) return null;
     const { admin_token, owner_id, ...pub } = p;
-    pub.votes = db.votes.filter((v) => v.poll_id === id).map(({ edit_token, poll_id, ...v }) => v);
+    const u = currentUser();
+    pub.votes = db.votes.filter((v) => v.poll_id === id).map(({ edit_token, poll_id, user_id, ...v }) => ({ ...v, mine: !!u && user_id === u.id }));
     return pub;
   }),
   myPolls: () => later(() => {
@@ -225,7 +228,9 @@ const local = {
     if (isClosed(p)) throw new Error('Ce sondage est clos');
     const norm = (n) => String(n || '').trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     if (db.votes.some((x) => x.poll_id === pollId && norm(x.name) === norm(v.name))) throw new Error('Ce nom a déjà répondu à ce sondage');
-    const vote = { id: randomToken(8), poll_id: pollId, name: v.name.trim(), choices: v.choices, comment: v.comment || '', edit_token: randomToken(16), created_at: new Date().toISOString() };
+    const u = currentUser();
+    if (u && db.votes.some((x) => x.poll_id === pollId && x.user_id === u.id)) throw new Error('Vous avez déjà répondu à ce sondage : modifiez votre réponse existante');
+    const vote = { id: randomToken(8), poll_id: pollId, user_id: u ? u.id : null, name: v.name.trim(), choices: v.choices, comment: v.comment || '', edit_token: randomToken(16), created_at: new Date().toISOString() };
     db.votes.push(vote);
     save(db);
     return { id: vote.id, edit_token: vote.edit_token };

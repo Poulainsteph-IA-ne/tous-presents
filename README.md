@@ -20,7 +20,7 @@ Outil de sondage de dates en ligne, libre et sans inscription.
 
 1. Créer un projet gratuit sur [supabase.com](https://supabase.com).
 2. Dans *SQL Editor*, coller le contenu de [`supabase/schema.sql`](supabase/schema.sql) et cliquer sur *Run*.
-3. Exécuter de la même façon [`supabase/002-comptes.sql`](supabase/002-comptes.sql) (comptes utilisateurs).
+3. Exécuter de la même façon, dans l'ordre, les scripts `supabase/002-…` à `supabase/006-…` (comptes, super administrateur, noms uniques, modification des créneaux, réponses par session).
 4. Dans *Authentication → URL Configuration*, mettre l'adresse du site (ex. `https://poulainsteph-ia-ne.github.io/tous-presents/`) dans *Site URL* et dans *Redirect URLs*, pour que les liens de confirmation et de mot de passe oublié reviennent sur le site.
 5. Dans *Project Settings → API*, copier l'URL du projet et la clé publique `anon` (ou *publishable*), et les renseigner dans [`config.js`](config.js).
 

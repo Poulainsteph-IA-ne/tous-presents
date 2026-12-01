@@ -513,9 +513,11 @@ async function renderPoll(id, wantAdmin, legacyToken) {
   loading();
   let poll;
   let canAdmin = false;
+  let isSuper = false;
   try {
     poll = await api.getPoll(id);
     if (poll && (currentUser() || legacyToken)) canAdmin = await api.adminCheck(id, legacyToken || '');
+    if (poll && currentUser()) isSuper = await api.isSuper();
   } catch (err) {
     return errorPage('Erreur', err.message);
   }
@@ -524,15 +526,46 @@ async function renderPoll(id, wantAdmin, legacyToken) {
   if (wantAdmin && !canAdmin) {
     return errorPage('Accès refusé', 'Seul le compte qui a créé ce sondage peut l\'administrer. Vous pouvez néanmoins y répondre depuis son lien de partage.');
   }
-  pollView(poll, wantAdmin && canAdmin, legacyToken || '', canAdmin);
+  pollView(poll, wantAdmin && canAdmin, legacyToken || '', canAdmin, isSuper);
 }
 
-function pollView(poll, isAdmin, adminToken, canAdmin) {
+/** Jetons de modification des réponses : valables uniquement pendant la session (onglet) en cours. */
+const sessionTokens = {
+  get() { try { return JSON.parse(sessionStorage.getItem('tp_votes_session')) || {}; } catch { return {}; } },
+  set(v) { sessionStorage.setItem('tp_votes_session', JSON.stringify(v)); },
+};
+
+/** Fenêtre de confirmation générique. Retourne true si confirmé. */
+function confirmDialog({ title, body, okLabel = 'Confirmer', cancelLabel = 'Annuler', extra = null }) {
+  return new Promise((resolve) => {
+    const close = (result) => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(result); };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); };
+    const ok = h('button', { type: 'button', class: 'btn btn-primary', onclick: () => close(true) }, okLabel);
+    const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(false); } },
+      h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'confirm-title' },
+        h('div', { class: 'modal-icon info', 'aria-hidden': 'true' }, 'i'),
+        h('h2', { id: 'confirm-title' }, title),
+        body,
+        extra,
+        h('div', { class: 'actions' },
+          h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => close(false) }, cancelLabel),
+          ok)));
+    document.body.append(overlay);
+    document.addEventListener('keydown', onKey);
+    ok.focus();
+  });
+}
+
+function pollView(poll, isAdmin, adminToken, canAdmin, isSuper) {
   const closed = isPollClosed(poll);
   const allowMaybe = poll.settings?.allowMaybe !== false;
   const allowComments = poll.settings?.allowComments !== false;
-  const myTokens = store.get('tp_votes', {});
+  const myTokens = sessionTokens.get();
   const tokenFor = (vote) => (isAdmin ? adminToken : '') || myTokens[vote.id] || '';
+  const logged = !!currentUser();
+  const isOwn = (v) => !!myTokens[v.id] || !!v.mine;
+  // Une seule ligne par session (ou par compte connecté), sauf pour le super administrateur
+  const canAddRow = () => isSuper || !votes.some(isOwn);
   const options = poll.options || [];
   const votes = poll.votes || [];
 
@@ -551,7 +584,7 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     const fresh = await api.getPoll(poll.id);
     if (!fresh) return errorPage('Sondage introuvable', 'Ce sondage a été supprimé.');
     poll = fresh;
-    pollView(poll, isAdmin, adminToken, canAdmin);
+    pollView(poll, isAdmin, adminToken, canAdmin, isSuper);
   };
 
   const cycle = (v) => {
@@ -576,9 +609,18 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
         await api.updateVote(editing, tokenFor({ id: editing }), { name: form.name, choices, comment: form.comment });
         toast('Réponse modifiée');
       } else {
+        if (!logged) {
+          const okGo = await confirmDialog({
+            title: 'Valider votre réponse ?',
+            body: h('p', null, 'Sans compte, vous pourrez ', h('strong', null, 'modifier ou supprimer votre réponse uniquement tant que cet onglet reste ouvert'), '. Une fois l\'onglet fermé, elle sera ', h('strong', null, 'définitive'), '.'),
+            extra: h('p', { class: 'hint' }, 'Vous avez un compte ? ', h('a', { href: '#/connexion', onclick: () => sessionStorage.setItem('tp_after_login', location.hash) }, 'Connectez-vous'), ' pour pouvoir la modifier plus tard.'),
+            okLabel: 'Valider ma réponse',
+          });
+          if (!okGo) { btn.disabled = false; return; }
+        }
         const res = await api.addVote(poll.id, { name: form.name, choices, comment: form.comment });
         myTokens[res.id] = res.edit_token;
-        store.set('tp_votes', myTokens);
+        sessionTokens.set(myTokens);
         toast('Merci, votre réponse est enregistrée');
       }
       await reload();
@@ -658,10 +700,10 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
   const drawTable = () => {
     const rows = votes.map((v) => {
       if (editing === v.id) return editRow();
-      const mine = isAdmin || (!!myTokens[v.id] && !closed);
+      const mine = isAdmin || (isOwn(v) && !closed);
       return h('tr', null,
         h('th', { scope: 'row', class: 'who' },
-          h('span', { class: 'who-name' }, v.name, myTokens[v.id] ? h('span', { class: 'tag' }, 'vous') : null),
+          h('span', { class: 'who-name' }, v.name, isOwn(v) ? h('span', { class: 'tag' }, 'vous') : null),
           mine ? h('span', { class: 'who-tools' },
             h('button', { type: 'button', class: 'icon-btn', title: 'Modifier', 'aria-label': `Modifier la réponse de ${v.name}`, onclick: () => {
               editing = v.id; form = { name: v.name, choices: { ...v.choices }, comment: v.comment || '' }; drawTable();
@@ -674,7 +716,7 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
             } }, '🗑')) : null),
         options.map((o) => choiceCell(v.choices?.[o.id])));
     });
-    if (!closed && !editing) rows.push(editRow());
+    if (!closed && !editing && canAddRow()) rows.push(editRow());
 
     // Mention d'aide centrée au-dessus des colonnes d'options
     const legendRow = !closed ? h('tr', { class: 'legend-row' },
@@ -695,8 +737,21 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
             totals.map((t) => h('td', { class: `total ${best > 0 && t.score === best ? 'best' : ''}` },
               h('b', null, t.yes), h('span', { class: 'muted' }, ' ✓'),
               allowMaybe && t.maybe ? h('div', { class: 'small muted' }, `+${t.maybe} ~`) : null)))))),
-      !closed && allowComments ? h('label', { class: 'field comment-field' }, h('span', { class: 'field-label' }, 'Commentaire (facultatif)'),
-        h('textarea', { rows: 2, maxlength: 1000, value: form.comment, oninput: (e) => { form.comment = e.target.value; } })) : null);
+      !closed && allowComments && (editing || canAddRow()) ? h('label', { class: 'field comment-field' }, h('span', { class: 'field-label' }, 'Commentaire (facultatif)'),
+        h('textarea', { rows: 2, maxlength: 1000, value: form.comment, oninput: (e) => { form.comment = e.target.value; } })) : null,
+      !closed ? sessionNote() : null);
+  };
+
+  // Rappel des règles de modification
+  const sessionNote = () => {
+    const answered = votes.some(isOwn);
+    let text;
+    if (isSuper) text = 'Super administrateur : vous pouvez ajouter plusieurs réponses et modifier toutes les réponses.';
+    else if (logged) text = answered ? 'Connecté : vous pouvez modifier votre réponse à tout moment avec ✎.' : 'Connecté : votre réponse restera modifiable à tout moment.';
+    else text = answered
+      ? 'Votre réponse reste modifiable (✎) ou supprimable (🗑) tant que cet onglet est ouvert. Ensuite, elle sera définitive.'
+      : 'Sans compte, votre réponse restera modifiable uniquement tant que cet onglet est ouvert, puis elle sera définitive.';
+    return h('p', { class: `session-note ${!logged ? 'warn' : ''}` }, h('span', { 'aria-hidden': 'true' }, logged ? '🔓 ' : '⏳ '), text);
   };
 
   // Meilleur(s) créneau(x)

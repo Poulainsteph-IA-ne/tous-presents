@@ -374,6 +374,11 @@ table.votes tr.legend-row th { background: #fff; vertical-align: middle; padding
 table.votes tr.legend-row th.legend-cell { text-align: center; }
 table.votes tr.legend-row th.legend-corner { border-right: 1px solid var(--line); }
 
+/* Règles de modification des réponses */
+.session-note { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--brand-2); background: var(--brand-soft); }
+.session-note.warn { color: #8a5a00; background: #fff6e0; }
+.modal-icon.info { background: var(--brand-soft); color: var(--brand); font-family: Georgia, serif; font-style: italic; }
+
 /* Modification des créneaux (administration) */
 .slots-admin { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: #faf8fd; }
 .slots-admin-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
