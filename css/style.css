@@ -188,7 +188,8 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .success-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--yes-bg); color: var(--yes); display: grid; place-items: center; font-size: 1.8rem; margin: 0 auto; }
 
 /* Page sondage */
-.poll-head { margin-bottom: 18px; }
+.poll-head { margin-bottom: 34px; }
+.poll-head > :last-child { margin-bottom: 0; }
 .poll-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
 .poll-title-row h1 { margin: 0; flex: 1 1 320px; min-width: 0; }
 .badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
