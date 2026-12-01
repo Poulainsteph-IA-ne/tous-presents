@@ -1,0 +1,117 @@
+<!--
+  Modèle de l'e-mail d'invitation Tous Présents (source MJML).
+  Après modification : cd email && npm install && npm run build
+  Les variables {{...}} sont remplacées (et échappées) par email/render.js.
+-->
+<mjml lang="fr" dir="ltr">
+  <mj-head>
+    <mj-title>{{subject}}</mj-title>
+    <mj-preview>{{preheader}}</mj-preview>
+    <mj-attributes>
+      <mj-all font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" />
+      <mj-text color="#1d1530" font-size="15px" line-height="1.6" padding="0 32px" />
+      <mj-section padding="0" />
+    </mj-attributes>
+    <mj-style inline="inline">
+      .facts td { padding: 6px 0; vertical-align: top; }
+      .fact-label { color: #6b6280; font-size: 13px; width: 46%; }
+      .fact-value { color: #1d1530; font-size: 15px; font-weight: 700; }
+      .alt-link { color: #5b1fd6; word-break: break-all; }
+    </mj-style>
+    <mj-style>
+      @media only screen and (max-width: 480px) {
+        .card-pad { padding-left: 4px !important; padding-right: 4px !important; }
+        .title-text div { font-size: 22px !important; }
+      }
+    </mj-style>
+  </mj-head>
+
+  <mj-body background-color="#f4f1fb" width="600px">
+    <mj-section padding="24px 0 8px">
+      <mj-column>
+        <mj-text align="center" color="#8a8199" font-size="12px" padding="0 16px">{{preheader}}</mj-text>
+      </mj-column>
+    </mj-section>
+
+    <!-- Liseré aux couleurs du dégradé (compatible Outlook : simples aplats) -->
+    <mj-section padding="0">
+      <mj-group>
+        <mj-column width="25%" background-color="#ff7a00"><mj-spacer height="6px" /></mj-column>
+        <mj-column width="25%" background-color="#ee2a5c"><mj-spacer height="6px" /></mj-column>
+        <mj-column width="25%" background-color="#a21caf"><mj-spacer height="6px" /></mj-column>
+        <mj-column width="25%" background-color="#5b1fd6"><mj-spacer height="6px" /></mj-column>
+      </mj-group>
+    </mj-section>
+
+    <mj-wrapper background-color="#ffffff" padding="28px 0 32px" css-class="card-pad">
+      <mj-section>
+        <mj-column>
+          <mj-image src="{{logoUrl}}" alt="Tous Présents" width="182px" height="45px" align="center" padding="0 0 24px" href="{{siteUrl}}" />
+          <mj-text align="center" color="#5b1fd6" font-size="13px" font-weight="700" letter-spacing="1px" text-transform="uppercase" padding="0 32px 6px">Invitation</mj-text>
+          <mj-text align="center" font-size="15px" padding="0 32px 10px"><strong>{{organizer}}</strong> vous invite à indiquer vos disponibilités pour&nbsp;:</mj-text>
+          <mj-text align="center" font-size="26px" line-height="1.25" font-weight="800" css-class="title-text" padding="0 32px 18px">{{title}}</mj-text>
+        </mj-column>
+      </mj-section>
+
+      <mj-raw><!--#description--></mj-raw>
+      <mj-section>
+        <mj-column>
+          <mj-text align="center" color="#4a4160" padding="0 40px 20px">{{description}}</mj-text>
+        </mj-column>
+      </mj-section>
+      <mj-raw><!--/description--></mj-raw>
+
+      <mj-section padding="0 32px">
+        <mj-column background-color="#f1ebfd" border-radius="12px" padding="14px 20px">
+          <mj-table css-class="facts" padding="0" width="100%">
+            <tr>
+              <td class="fact-label">Organisateur</td>
+              <td class="fact-value">{{organizer}}</td>
+            </tr>
+            <tr>
+              <td class="fact-label">Dates proposées</td>
+              <td class="fact-value">{{datesSummary}}</td>
+            </tr>
+            <tr>
+              <td class="fact-label">Réponse souhaitée avant le</td>
+              <td class="fact-value">{{deadline}}</td>
+            </tr>
+          </mj-table>
+        </mj-column>
+      </mj-section>
+
+      <mj-section padding="28px 0 8px">
+        <mj-column>
+          <!-- Bouton « bulletproof » : VML pour Outlook (Windows), bouton HTML pour les autres messageries -->
+          <mj-raw>
+            <!--[if mso]>
+            <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">
+            <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="{{pollUrl}}" style="height:50px;v-text-anchor:middle;width:320px;" arcsize="50%" stroke="f" fillcolor="#5b1fd6">
+              <w:anchorlock/>
+              <center style="color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;">Renseigner mes disponibilités</center>
+            </v:roundrect>
+            </td></tr></table>
+            <![endif]-->
+            <!--[if !mso]><!-->
+          </mj-raw>
+          <mj-button href="{{pollUrl}}" background-color="#5b1fd6" color="#ffffff" font-size="16px" font-weight="700" border-radius="999px" inner-padding="15px 34px" padding="0 32px" align="center">Renseigner mes disponibilités</mj-button>
+          <mj-raw><!--<![endif]--></mj-raw>
+          <mj-text align="center" color="#6b6280" font-size="13px" padding="14px 32px 0">Aucune inscription n'est nécessaire&nbsp;: indiquez simplement votre nom et cochez vos disponibilités.</mj-text>
+        </mj-column>
+      </mj-section>
+
+      <mj-section padding="20px 0 0">
+        <mj-column>
+          <mj-divider border-color="#ece6f7" border-width="1px" padding="0 32px 16px" />
+          <mj-text color="#6b6280" font-size="12px" line-height="1.5">Le bouton ne fonctionne pas&nbsp;? Copiez ce lien dans votre navigateur&nbsp;:<br /><a href="{{pollUrl}}" class="alt-link">{{pollUrl}}</a></mj-text>
+        </mj-column>
+      </mj-section>
+    </mj-wrapper>
+
+    <mj-section padding="18px 0 28px">
+      <mj-column>
+        <mj-text align="center" color="#8a8199" font-size="12px" padding="0 24px">Envoyé avec <a href="{{siteUrl}}" style="color:#5b1fd6;text-decoration:none;font-weight:700;">Tous Présents</a>, l'outil de sondage de disponibilités.<br />Vous recevez ce message car {{organizer}} vous a invité(e) à ce sondage.</mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

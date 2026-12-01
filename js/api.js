@@ -62,6 +62,7 @@ async function request(path, { method = 'POST', body, auth = true } = {}) {
     }
     const msg = data && (data.message || data.msg || data.error_description || data.error);
     if (data && data.code === '42501') throw new Error('Connectez-vous pour effectuer cette action.');
+    if (path.startsWith('/functions/') && res.status === 404) throw new Error('L\'envoi direct n\'est pas encore activé : la fonction « send-invitations » doit être déployée dans Supabase (voir README).');
     if (data && data.code === 'PGRST202') throw new Error('La base de données doit être mise à jour : exécutez les derniers scripts SQL (dossier supabase) dans Supabase.');
     throw new Error(path.startsWith('/auth/') ? translateAuthError(msg) : (msg || `Erreur serveur (${res.status})`));
   }
@@ -136,6 +137,17 @@ const remote = {
   }),
   adminDeletePoll: (pollId, token) => rpc('admin_delete_poll', { p_id: pollId, p_token: token || '' }),
   adminSetOptions: (pollId, token, options, settings) => rpc('admin_set_options', { p_id: pollId, p_token: token || '', p_options: options, p_settings: settings }),
+  // Invitations e-mail : l'envoi passe par la fonction serveur (la clé du prestataire n'est jamais dans le navigateur)
+  async sendInvitations(pollId, emails) {
+    try {
+      return await request('/functions/v1/send-invitations', { body: { pollId, emails } });
+    } catch (err) {
+      if (/joindre le serveur/.test(err.message)) throw new Error('L\'envoi direct n\'est pas disponible : la fonction « send-invitations » n\'est pas encore déployée dans Supabase, ou la connexion a échoué.');
+      throw err;
+    }
+  },
+  openInvitation: (pollId, token) => rpc('open_invitation', { p_id: pollId, p_token: token }).catch(() => false),
+  invitationStats: (pollId) => rpc('invitation_stats', { p_id: pollId }).catch(() => null),
 };
 
 /* ---------- Mode démo : même interface, stockage dans localStorage ---------- */
@@ -284,6 +296,9 @@ const local = {
     save(db);
     return true;
   }),
+  sendInvitations: () => later(() => { throw new Error('Envoi d\'e-mails indisponible en mode démonstration.'); }),
+  openInvitation: () => Promise.resolve(false),
+  invitationStats: () => Promise.resolve(null),
 };
 
 export const api = isDemo ? local : remote;

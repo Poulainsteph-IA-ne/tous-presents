@@ -1,0 +1,8 @@
+{
+  "name": "tous-presents-email",
+  "private": true,
+  "type": "module",
+  "description": "Compilation du modèle MJML de l'e-mail d'invitation (outil de développement, non déployé).",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "mjml": "^4.15.3" }
+}

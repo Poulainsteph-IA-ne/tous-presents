@@ -1,4 +1,5 @@
 import { api, auth, isDemo, currentUser } from './api.js';
+import { invitationData, renderInvitationHtml, renderInvitationText } from './email-invitation.js';
 import {
   DAYS, buildOptions, computeRange, patternDates, occurrences, nextMonday, todayISO,
   fmtDateLong, fmtDateMedium, fmtDateNum, fmtMonth, fmtSlotTime, slotLabel, intervalLabel, rangeLabel, optionText,
@@ -809,115 +810,131 @@ function pollView(poll, isAdmin, adminToken, canAdmin, isSuper) {
   }
 }
 
-/* ---------- E-mail d'invitation ---------- */
+/* ---------- Invitations par e-mail ---------- */
 
-const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** Données de l'invitation (lien générique, sans jeton individuel). */
+function invitationFor(poll) {
+  return invitationData(poll, { pollUrl: publicLink(poll.id), siteUrl: baseUrl(), logoUrl: new URL('img/logo.png', baseUrl()).href });
+}
 
-/** Libellé d'une option pour l'e-mail (texte brut). */
-function optionMailText(o) {
-  if (o.kind === 'pattern') {
-    const n = patternDates(o).length;
-    return `${o.slots.map(slotLabel).join(' + ')}, ${intervalLabel(o.interval)} ${rangeLabel(o.from, o.to)} (${n} séance${n > 1 ? 's' : ''})`;
+/** Copie un contenu HTML enrichi (avec sa version texte) dans le presse-papiers. */
+async function copyRich(frame, html, text) {
+  // 1) Sélection du rendu affiché puis copie, comme un copier-coller manuel : la méthode la plus compatible
+  let ok = false;
+  try {
+    const doc = frame.contentDocument;
+    const sel = doc.getSelection();
+    const range = doc.createRange();
+    range.selectNodeContents(doc.body);
+    sel.removeAllRanges(); sel.addRange(range);
+    ok = doc.execCommand('copy');
+    sel.removeAllRanges();
+  } catch { ok = false; }
+  // 2) Sinon, presse-papiers moderne (HTML + texte)
+  if (!ok && window.ClipboardItem && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      })]);
+      ok = true;
+    } catch { ok = false; }
   }
-  return optionText(o);
+  return ok;
 }
 
-/** Construit l'e-mail d'invitation : HTML (boutons cliquables) et texte brut. */
-function buildInvitation(poll) {
-  const options = poll.options || [];
-  const allowMaybe = poll.settings?.allowMaybe !== false;
-  const url = publicLink(poll.id);
-  const answerUrl = (o, c) => `${url}?${encodeURIComponent(o.id)}=${c}`;
-  const deadline = poll.settings?.deadline ? `Merci de répondre avant le ${fmtDateNum(poll.settings.deadline)}.` : '';
-  const subject = `Sondage : ${poll.title}`;
-  const btn = (href, label, bg, fg) => `<a href="${escHtml(href)}" style="display:inline-block;padding:7px 14px;margin:2px 4px 2px 0;border-radius:999px;background:${bg};color:${fg};font-weight:700;font-size:14px;text-decoration:none;font-family:Arial,Helvetica,sans-serif;">${label}</a>`;
-
-  const rows = options.map((o, i) => `
-    <tr>
-      <td style="padding:10px 8px;border-bottom:1px solid #ece6f7;vertical-align:middle;width:34px;">
-        <span style="display:inline-block;width:26px;height:26px;line-height:26px;border-radius:50%;background:#5b1fd6;background-image:linear-gradient(135deg,#9d27c9,#5212e0);color:#ffffff;font-weight:700;font-size:13px;text-align:center;font-family:Arial,Helvetica,sans-serif;">${optionLetter(i)}</span>
-      </td>
-      <td style="padding:10px 8px;border-bottom:1px solid #ece6f7;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d1530;">
-        <strong>${escHtml(optionName(i))}</strong><br><span style="color:#5d5470;">${escHtml(optionMailText(o))}</span>
-      </td>
-      <td style="padding:10px 8px;border-bottom:1px solid #ece6f7;vertical-align:middle;white-space:nowrap;">
-        ${btn(answerUrl(o, 'oui'), '✓ Oui', '#ddf3e5', '#1f8a4c')}${allowMaybe ? btn(answerUrl(o, 'peut'), '~ Peut-être', '#fff1cc', '#a86b00') : ''}${btn(answerUrl(o, 'non'), '✕ Non', '#f9e3e2', '#b0413e')}
-      </td>
-    </tr>`).join('');
-
-  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1d1530;line-height:1.5;max-width:640px;">
-  <p>Bonjour,</p>
-  <p>Je vous invite à répondre au sondage <strong>« ${escHtml(poll.title)} »</strong>.</p>
-  ${poll.description ? `<p style="color:#5d5470;">${escHtml(poll.description).replace(/\n/g, '<br>')}</p>` : ''}
-  <p>Cliquez sur votre réponse pour une option : le sondage s'ouvre avec ce choix déjà coché. Il ne reste qu'à indiquer votre nom, compléter les autres options et valider.${deadline ? ` ${escHtml(deadline)}` : ''}</p>
-  <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:8px 0 18px;">${rows}
-  </table>
-  <p style="text-align:center;margin:20px 0;">
-    <a href="${escHtml(url)}" style="display:inline-block;padding:12px 26px;border-radius:999px;background:#5b1fd6;background-image:linear-gradient(90deg,#ff7a00,#ee2a5c,#a21caf,#5b1fd6);color:#ffffff;font-weight:700;font-size:16px;text-decoration:none;">Ouvrir le sondage</a>
-  </p>
-  <p style="font-size:12px;color:#8a8199;">Lien du sondage : <a href="${escHtml(url)}" style="color:#5b1fd6;">${escHtml(url)}</a></p>
-</div>`;
-
-  const text = [
-    'Bonjour,', '',
-    `Je vous invite à répondre au sondage « ${poll.title} » :`,
-    url, '',
-    ...(poll.description ? [poll.description, ''] : []),
-    'Options proposées :',
-    ...options.map((o, i) => `- ${optionName(i)} : ${optionMailText(o)}`),
-    '', ...(deadline ? [deadline, ''] : []),
-    'Merci !',
-  ].join('\n');
-
-  return { subject, html, text };
-}
+const parseEmails = (raw) => [...new Set(String(raw || '').split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+const validEmail = (e) => /^[^@\s<>",;]+@[^@\s<>",;]+\.[a-z]{2,}$/i.test(e) && e.length <= 254;
 
 function showInvitation(poll) {
-  const mail = buildInvitation(poll);
+  const data = invitationFor(poll);
+  const html = renderInvitationHtml(data);
+  const text = renderInvitationText(data);
   const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'Escape') close(); };
-  const preview = h('div', { class: 'invite-preview' });
-  preview.innerHTML = mail.html;
-  // Dans l'aperçu, les liens s'ouvrent dans un nouvel onglet
-  preview.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
 
-  const copyMail = async () => {
-    // 1) Copie de l'aperçu affiché (comme un copier-coller manuel) : la plus compatible
-    const range = document.createRange();
-    range.selectNodeContents(preview);
-    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch { ok = false; }
-    sel.removeAllRanges();
-    // 2) Sinon, presse-papiers moderne (HTML + texte)
-    if (!ok && window.ClipboardItem && navigator.clipboard?.write) {
-      try {
-        await navigator.clipboard.write([new ClipboardItem({
-          'text/html': new Blob([mail.html], { type: 'text/html' }),
-          'text/plain': new Blob([mail.text], { type: 'text/plain' }),
-        })]);
-        ok = true;
-      } catch { ok = false; }
-    }
-    if (ok) toast('E-mail copié : collez-le dans le corps d\'un nouveau message (Ctrl+V)');
-    else toast('Copie impossible : sélectionnez l\'aperçu à la souris puis Ctrl+C', 'err');
+  // Aperçu isolé dans un cadre (le style de l'e-mail n'interfère pas avec le site)
+  const frame = h('iframe', { class: 'invite-frame', title: 'Aperçu de l\'invitation', sandbox: 'allow-same-origin allow-popups allow-popups-to-escape-sandbox' });
+  frame.srcdoc = html.replace('<head>', '<head><base target="_blank">');
+  const fit = () => { try { frame.style.height = `${frame.contentDocument.documentElement.scrollHeight + 4}px`; } catch { /* ignore */ } };
+  frame.addEventListener('load', () => { fit(); setTimeout(fit, 300); });
+  const stage = h('div', { class: 'invite-stage' }, frame);
+  const setDevice = (mobile, btn) => {
+    stage.classList.toggle('mobile', mobile);
+    btn.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === btn)));
+    setTimeout(fit, 50);
   };
-  let mailto = `mailto:?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.text)}`;
-  if (mailto.length > 1900) mailto = `mailto:?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(`Bonjour,\n\nJe vous invite à répondre au sondage « ${poll.title} » :\n${publicLink(poll.id)}\n\nMerci !`)}`;
+  const deviceBtns = h('div', { class: 'seg', role: 'group', 'aria-label': 'Format de l\'aperçu' },
+    h('button', { type: 'button', 'aria-pressed': 'true', onclick: (e) => setDevice(false, e.currentTarget) }, 'Ordinateur'),
+    h('button', { type: 'button', 'aria-pressed': 'false', onclick: (e) => setDevice(true, e.currentTarget) }, 'Smartphone'));
+
+  const copyBtn = h('button', { type: 'button', class: 'btn btn-primary', onclick: async () => {
+    const ok = await copyRich(frame, html, text);
+    toast(ok ? 'Invitation copiée : collez-la dans le corps d\'un nouveau message (Ctrl+V)' : 'Copie impossible : sélectionnez l\'aperçu à la souris puis Ctrl+C', ok ? 'ok' : 'err');
+  } }, 'Copier l\'invitation');
+
+  // Envoi direct (compte connecté uniquement : l'envoi est rattaché à l'organisateur)
+  const logged = !!currentUser();
+  const stats = h('p', { class: 'hint invite-stats' });
+  const refreshStats = async () => {
+    const st = await api.invitationStats(poll.id);
+    fill(stats, st && st.sent ? `${st.sent} invitation${st.sent > 1 ? 's' : ''} envoyée${st.sent > 1 ? 's' : ''} · ${st.opened} ouverte${st.opened > 1 ? 's' : ''}` : null);
+  };
+  const recipients = h('textarea', { rows: 3, placeholder: 'prenom.nom@exemple.fr, autre@exemple.fr', 'aria-label': 'Adresses e-mail des destinataires' });
+  const sendBtn = h('button', { type: 'button', class: 'btn btn-grad' }, h('span', null, 'Envoyer les invitations'));
+  sendBtn.addEventListener('click', async () => {
+    const list = parseEmails(recipients.value);
+    if (!list.length) { toast('Indiquez au moins une adresse e-mail', 'err'); recipients.focus(); return; }
+    const bad = list.filter((e) => !validEmail(e));
+    if (bad.length) { toast(`Adresse invalide : ${bad[0]}`, 'err'); recipients.focus(); return; }
+    if (list.length > 50) { toast('50 destinataires au maximum par envoi', 'err'); return; }
+    if (!(await confirmDialog({
+      title: `Envoyer ${list.length} invitation${list.length > 1 ? 's' : ''} ?`,
+      body: h('p', null, 'Chaque destinataire recevra un lien personnel vers ce sondage. Les réponses à l\'e-mail vous parviendront directement.'),
+      okLabel: 'Envoyer',
+    }))) return;
+    sendBtn.disabled = true;
+    try {
+      const r = await api.sendInvitations(poll.id, list);
+      const parts = [`${r.sent} invitation${r.sent > 1 ? 's' : ''} envoyée${r.sent > 1 ? 's' : ''}`];
+      if (r.skipped) parts.push(`${r.skipped} déjà invitée${r.skipped > 1 ? 's' : ''} récemment`);
+      if (r.failed) parts.push(`${r.failed} en échec`);
+      toast(parts.join(' · '), r.failed ? 'err' : 'ok');
+      if (!r.failed) recipients.value = '';
+      refreshStats();
+    } catch (err) { toast(err.message, 'err'); }
+    finally { sendBtn.disabled = false; }
+  });
 
   const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(); } },
-    h('div', { class: 'modal modal-wide invite-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'invite-title' },
-      h('button', { type: 'button', class: 'icon-btn modal-close', 'aria-label': 'Fermer', onclick: close }, '×'),
-      h('h2', { id: 'invite-title' }, 'E-mail d\'invitation'),
-      h('p', { class: 'hint' }, 'Copiez cet e-mail puis collez-le dans le corps d\'un nouveau message (Gmail, Outlook…). Chaque bouton ouvre le sondage avec la réponse pré-cochée.'),
-      h('div', { class: 'invite-subject' }, h('span', { class: 'muted small' }, 'Objet : '), h('strong', null, mail.subject),
-        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: async () => { try { await navigator.clipboard.writeText(mail.subject); toast('Objet copié'); } catch { toast('Copie impossible', 'err'); } } }, 'Copier l\'objet')),
-      preview,
-      h('div', { class: 'actions' },
-        h('a', { class: 'btn btn-ghost', href: mailto }, 'Ouvrir ma messagerie (texte simple)'),
-        h('button', { type: 'button', class: 'btn btn-primary', onclick: copyMail }, 'Copier l\'e-mail'))));
+    h('div', { class: 'modal invite-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'invite-title' },
+      h('div', { class: 'invite-head' },
+        h('div', null,
+          h('h2', { id: 'invite-title' }, 'Inviter des participants'),
+          h('p', { class: 'muted small' }, 'Objet : ', h('strong', null, data.subject))),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fermer', onclick: close }, '×')),
+      h('div', { class: 'invite-body' },
+        h('div', { class: 'invite-preview-col' },
+          h('div', { class: 'invite-toolbar' }, h('span', { class: 'field-label' }, 'Aperçu'), deviceBtns),
+          stage),
+        h('div', { class: 'invite-side' },
+          h('section', null,
+            h('h3', null, 'Partager depuis votre messagerie'),
+            h('p', { class: 'hint' }, 'Copiez l\'invitation puis collez-la dans un nouveau message (Gmail, Outlook, Apple Mail, Yahoo…).'),
+            h('div', { class: 'stack-sm' },
+              copyBtn,
+              h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => copy(publicLink(poll.id)) }, 'Copier le lien seul'))),
+          h('section', null,
+            h('h3', null, 'Envoyer directement'),
+            logged ? [
+              h('p', { class: 'hint' }, 'Une adresse par ligne ou séparées par des virgules (50 au maximum). Chaque destinataire reçoit un lien personnel.'),
+              recipients,
+              sendBtn,
+              stats,
+            ] : h('p', { class: 'hint' }, 'Connectez-vous avec le compte qui a créé ce sondage pour envoyer les invitations depuis Tous Présents.'))))));
   document.body.append(overlay);
   document.addEventListener('keydown', onKey);
+  if (logged) refreshStats();
 }
 
 /* ---------- Modification des créneaux (administration) ---------- */
@@ -1142,7 +1159,7 @@ function adminPanel(poll, token, reload) {
       h('div', { class: 'actions left' },
         saveBtn,
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => update({ closed: !st.closed }, st.closed ? 'Sondage rouvert' : 'Sondage clos') }, st.closed ? 'Rouvrir les votes' : 'Clore les votes'),
-        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => showInvitation(poll) }, 'Préparer l\'e-mail d\'invitation'),
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => showInvitation(poll) }, 'Inviter par e-mail'),
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => exportCsv(poll) }, 'Exporter en CSV'),
         delBtn)));
 }
@@ -1329,7 +1346,10 @@ function route() {
     const pre = {};
     for (const [k, v] of new URLSearchParams(query)) if (map[v]) pre[k] = map[v];
     if (Object.keys(pre).length) pendingPrefill = pre;
-    // On retire la réponse de l'adresse pour qu'un rechargement ne la réapplique pas
+    // Lien d'invitation individuel : vérification et suivi de l'ouverture
+    const invite = new URLSearchParams(query).get('i');
+    if (invite && parts[1]) api.openInvitation(parts[1], invite);
+    // On retire ces paramètres de l'adresse (rechargement, partage du lien)
     history.replaceState(null, '', `#/${path}`);
   }
   window.scrollTo(0, 0);
