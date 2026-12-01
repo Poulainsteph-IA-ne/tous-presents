@@ -882,22 +882,25 @@ function showInvitation(poll) {
   preview.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
 
   const copyMail = async () => {
-    try {
-      if (window.ClipboardItem && navigator.clipboard?.write) {
+    // 1) Copie de l'aperçu affiché (comme un copier-coller manuel) : la plus compatible
+    const range = document.createRange();
+    range.selectNodeContents(preview);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    sel.removeAllRanges();
+    // 2) Sinon, presse-papiers moderne (HTML + texte)
+    if (!ok && window.ClipboardItem && navigator.clipboard?.write) {
+      try {
         await navigator.clipboard.write([new ClipboardItem({
           'text/html': new Blob([mail.html], { type: 'text/html' }),
           'text/plain': new Blob([mail.text], { type: 'text/plain' }),
         })]);
-      } else {
-        // Repli : sélection de l'aperçu et copie classique
-        const range = document.createRange();
-        range.selectNodeContents(preview);
-        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-        document.execCommand('copy');
-        sel.removeAllRanges();
-      }
-      toast('E-mail copié : collez-le dans votre messagerie');
-    } catch { toast('Copie impossible : sélectionnez l\'aperçu à la main', 'err'); }
+        ok = true;
+      } catch { ok = false; }
+    }
+    if (ok) toast('E-mail copié : collez-le dans le corps d\'un nouveau message (Ctrl+V)');
+    else toast('Copie impossible : sélectionnez l\'aperçu à la souris puis Ctrl+C', 'err');
   };
   let mailto = `mailto:?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.text)}`;
   if (mailto.length > 1900) mailto = `mailto:?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(`Bonjour,\n\nJe vous invite à répondre au sondage « ${poll.title} » :\n${publicLink(poll.id)}\n\nMerci !`)}`;
