@@ -120,7 +120,7 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .prop { border: 1px solid var(--line); border-left: 4px solid var(--magenta); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .prop-head { display: flex; align-items: center; gap: 10px; }
 .prop-head .icon-btn { margin-left: auto; }
-.prop-badge { width: 26px; height: 26px; border-radius: 50%; background: var(--grad); color: #fff; display: inline-grid; place-items: center; font-weight: 700; font-size: .85rem; }
+.prop-badge { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; background: var(--grad); color: #fff; display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; text-align: center; font-weight: 700; font-size: .85rem; }
 .slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .slot-row select { min-width: 130px; }
 .prop .btn-link { align-self: flex-start; }
@@ -372,7 +372,7 @@ th.opt.best .opt-letter { background: #fff; color: var(--yes); }
 /* Mention d'aide au-dessus des colonnes d'options */
 table.votes tr.legend-row th { background: #fff; vertical-align: middle; padding: 10px 8px; font-weight: 400; }
 table.votes tr.legend-row th.legend-cell { text-align: center; }
-table.votes tr.legend-row th.legend-corner { border-right: 1px solid var(--line); }
+table.votes tr.legend-row th.legend-corner { border-right: 0; }
 
 /* Règles de modification des réponses */
 .session-note { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--brand-2); background: var(--brand-soft); }
