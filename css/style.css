@@ -189,7 +189,9 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 
 /* Page sondage */
 .poll-head { margin-bottom: 18px; }
-.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.poll-title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.poll-title-row h1 { margin: 0; flex: 1 1 320px; min-width: 0; }
+.badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .badge { font-size: .78rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #ece6f6; color: var(--muted); }
 .badge.open { background: var(--yes-bg); color: var(--yes); }
 .badge.closed { background: var(--no-bg); color: var(--no); }
@@ -233,7 +235,9 @@ td.cell.maybe { background: var(--maybe-bg); color: var(--maybe); }
 td.cell.no { background: var(--no-bg); color: var(--no); }
 td.cell.none { color: #c4bcd2; }
 tr.edit-row th, tr.edit-row td { background: #faf8fd; }
-.who-edit { display: flex; flex-direction: column; gap: 6px; }
+.who-edit { display: flex; align-items: center; gap: 6px; }
+.who-edit input { flex: 1; min-width: 90px; }
+.who-edit .btn { flex: none; }
 .who-actions { display: flex; gap: 4px; align-items: center; }
 .vote-btn {
   width: 44px; height: 40px; border-radius: 10px; border: 2px dashed #cdc5dc; background: #fff; cursor: pointer;

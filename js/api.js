@@ -222,6 +222,8 @@ const local = {
     const p = db.polls[pollId];
     if (!p) throw new Error('Sondage introuvable');
     if (isClosed(p)) throw new Error('Ce sondage est clos');
+    const norm = (n) => String(n || '').trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (db.votes.some((x) => x.poll_id === pollId && norm(x.name) === norm(v.name))) throw new Error('Ce nom a déjà répondu à ce sondage');
     const vote = { id: randomToken(8), poll_id: pollId, name: v.name.trim(), choices: v.choices, comment: v.comment || '', edit_token: randomToken(16), created_at: new Date().toISOString() };
     db.votes.push(vote);
     save(db);

@@ -430,6 +430,11 @@ const CHOICES = {
   no: { icon: '✕', label: 'Non', cls: 'no' },
 };
 
+/** Nom comparable : sans espaces superflus, sans accents, sans majuscules. */
+function normName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
 function isPollClosed(poll) {
   return poll.closed || (poll.settings && poll.settings.deadline && poll.settings.deadline < todayISO());
 }
@@ -485,6 +490,11 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
 
   const save = async (btn) => {
     if (!form.name.trim()) { toast('Indiquez votre nom', 'err'); return; }
+    const key = normName(form.name);
+    if (votes.some((v) => v.id !== editing && normName(v.name) === key)) {
+      toast(`« ${form.name.trim()} » a déjà répondu. Modifiez sa réponse avec ✎ ou choisissez un autre nom.`, 'err');
+      return;
+    }
     const choices = {};
     for (const o of options) choices[o.id] = form.choices[o.id] || 'no';
     btn.disabled = true;
@@ -553,11 +563,11 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
     const nameInput = h('input', { type: 'text', maxlength: 80, placeholder: 'Votre nom', value: form.name, 'aria-label': 'Votre nom', oninput: (e) => { form.name = e.target.value; } });
     const btn = h('button', { type: 'button', class: 'btn btn-primary btn-sm' }, editing ? 'Enregistrer' : 'Valider');
     btn.addEventListener('click', () => save(btn));
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(btn); } });
     return h('tr', { class: 'edit-row' },
       h('th', { scope: 'row', class: 'who' },
-        h('div', { class: 'who-edit' }, nameInput,
-          h('div', { class: 'who-actions' }, btn,
-            editing ? h('button', { type: 'button', class: 'btn btn-link btn-sm', onclick: () => { editing = null; form = { name: store.get('tp_name', ''), choices: {}, comment: '' }; drawTable(); } }, 'Annuler') : null))),
+        h('div', { class: 'who-edit' }, nameInput, btn,
+          editing ? h('button', { type: 'button', class: 'icon-btn', title: 'Annuler', 'aria-label': 'Annuler la modification', onclick: () => { editing = null; form = { name: store.get('tp_name', ''), choices: {}, comment: '' }; drawTable(); } }, '×') : null)),
       options.map((o) => {
         const c = form.choices[o.id];
         const k = CHOICES[c] ? c : null;
@@ -623,11 +633,12 @@ function pollView(poll, isAdmin, adminToken, canAdmin) {
 
   mount(...shell(
     h('section', { class: 'poll-head' },
+      h('div', { class: 'poll-title-row' },
+      h('h1', null, poll.title),
       h('div', { class: 'badges' },
         closed ? h('span', { class: 'badge closed' }, 'Clos') : h('span', { class: 'badge open' }, 'Ouvert'),
         recap ? h('span', { class: 'badge' }, `Récurrent · ${intervalLabel(recap.interval)}`) : null,
-        poll.settings?.deadline && !closed ? h('span', { class: 'badge' }, `Réponses jusqu'au ${fmtDateNum(poll.settings.deadline)}`) : null),
-      h('h1', null, poll.title),
+        poll.settings?.deadline && !closed ? h('span', { class: 'badge' }, `Réponses jusqu'au ${fmtDateNum(poll.settings.deadline)}`) : null)),
       poll.author ? h('p', { class: 'muted' }, `Proposé par ${poll.author}`) : null,
       poll.description ? h('p', { class: 'desc' }, multiline(poll.description)) : null,
       recap ? h('p', { class: 'recap' }, `Créneaux répétés ${intervalLabel(recap.interval)} ${rangeLabel(recap.from, recap.to)}`,
