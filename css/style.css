@@ -196,9 +196,10 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .badge.open { background: var(--yes-bg); color: var(--yes); }
 .badge.closed { background: var(--no-bg); color: var(--no); }
 .desc { max-width: 760px; }
-.recap { background: var(--accent-soft); color: #b04a00; padding: 8px 10px; border-radius: 10px; font-weight: 600; font-size: .82rem; line-height: 1.35; white-space: normal; margin-bottom: 10px; }
-table.votes thead th.corner { vertical-align: bottom; }
-.corner-count { color: var(--muted); font-size: .85rem; }
+/* Cadre en haut à gauche du tableau : récap en haut, nombre de participants en bas */
+table.votes thead th.corner { vertical-align: top; position: relative; padding-bottom: 34px; }
+.recap { color: var(--muted); font-size: .85rem; font-weight: 600; line-height: 1.4; white-space: normal; }
+.corner-count { position: absolute; left: 8px; bottom: 8px; color: var(--muted); font-size: .85rem; }
 .best-box { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; background: var(--yes-bg); border: 1px solid #b9e3c8; color: #14552f; border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
 .best-label { font-weight: 800; text-transform: uppercase; font-size: .75rem; letter-spacing: .05em; }
 .admin summary { cursor: pointer; margin-bottom: 4px; }
