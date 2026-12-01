@@ -60,6 +60,40 @@ function multiline(text) {
   return String(text || '').split('\n').map((line, i) => [i ? h('br') : null, line]);
 }
 
+/* ---------- Fenêtre de confirmation de suppression ---------- */
+
+/** Affiche un panneau d'alerte ; l'utilisateur doit recopier un code à 4 chiffres. Retourne true si confirmé. */
+function confirmDelete({ title, votes }) {
+  return new Promise((resolve) => {
+    const code = String(1000 + Math.floor(Math.random() * 9000));
+    const input = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 4, class: 'code-input', 'aria-label': 'Code de confirmation' });
+    const ok = h('button', { type: 'submit', class: 'btn btn-danger-solid', disabled: true }, 'Supprimer définitivement');
+    const close = (result) => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(result); };
+    const onKey = (e) => { if (e.key === 'Escape') close(false); };
+    input.addEventListener('input', () => {
+      input.value = input.value.replace(/\D/g, '');
+      ok.disabled = input.value !== code;
+    });
+    const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(false); } },
+      h('form', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title',
+        onsubmit: (e) => { e.preventDefault(); if (input.value === code) close(true); } },
+        h('div', { class: 'modal-icon', 'aria-hidden': 'true' }, '!'),
+        h('h2', { id: 'modal-title' }, 'Supprimer ce sondage ?'),
+        h('p', null, h('strong', null, `« ${title} »`),
+          votes ? ` et ses ${votes} réponse${votes > 1 ? 's' : ''} seront effacés.` : ' sera effacé.',
+          ' Cette action est irréversible.'),
+        h('p', { class: 'muted' }, 'Pour confirmer, recopiez ce code :'),
+        h('div', { class: 'code-show', 'aria-label': `Code : ${code.split('').join(' ')}` }, code),
+        input,
+        h('div', { class: 'actions' },
+          h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => close(false) }, 'Annuler'),
+          ok)));
+    document.body.append(overlay);
+    document.addEventListener('keydown', onKey);
+    input.focus();
+  });
+}
+
 /* ---------- Mise en page ---------- */
 
 function logo() {
@@ -98,6 +132,14 @@ function nav() {
       toast('Vous êtes déconnecté');
       if (location.hash === '#/' || !location.hash) route(); else location.hash = '#/';
     } }, logoutIcon()));
+}
+
+function trashIcon() {
+  const span = document.createElement('span');
+  span.setAttribute('aria-hidden', 'true');
+  span.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>';
+  return span;
 }
 
 function logoutIcon() {
@@ -383,6 +425,7 @@ function isPollClosed(poll) {
 /** wantAdmin : page d'administration demandée. legacyToken : ancien lien d'administration (sondages créés avant les comptes). */
 async function renderPoll(id, wantAdmin, legacyToken) {
   if (wantAdmin && !legacyToken && !requireLogin()) return;
+  const seq = routeSeq;
   loading();
   let poll;
   let canAdmin = false;
@@ -392,6 +435,7 @@ async function renderPoll(id, wantAdmin, legacyToken) {
   } catch (err) {
     return errorPage('Erreur', err.message);
   }
+  if (seq !== routeSeq) return;
   if (!poll) return errorPage('Sondage introuvable', 'Ce sondage n\'existe pas ou a été supprimé.');
   if (wantAdmin && !canAdmin) {
     return errorPage('Accès refusé', 'Seul le compte qui a créé ce sondage peut l\'administrer. Vous pouvez néanmoins y répondre depuis son lien de partage.');
@@ -610,11 +654,7 @@ function adminPanel(poll, token, reload) {
 
   const delBtn = h('button', { type: 'button', class: 'btn btn-danger' }, 'Supprimer le sondage');
   delBtn.addEventListener('click', async () => {
-    if (!delBtn.dataset.armed) {
-      delBtn.dataset.armed = '1'; delBtn.textContent = 'Cliquer à nouveau pour supprimer définitivement';
-      setTimeout(() => { delete delBtn.dataset.armed; delBtn.textContent = 'Supprimer le sondage'; }, 4000);
-      return;
-    }
+    if (!(await confirmDelete({ title: poll.title, votes: (poll.votes || []).length }))) return;
     try {
       await api.adminDeletePoll(poll.id, token);
       toast('Sondage supprimé');
@@ -766,10 +806,12 @@ async function handleAuthRedirect() {
 
 async function renderMyPolls() {
   if (!requireLogin()) return;
+  const seq = routeSeq;
   loading();
   let polls;
   let isSuper = false;
   try { [polls, isSuper] = await Promise.all([api.myPolls(), api.isSuper()]); } catch (ex) { return errorPage('Erreur', ex.message); }
+  if (seq !== routeSeq) return;
   if (!currentUser()) { requireLogin(); return; }
   mount(...shell(
     h('div', { class: 'page-head' },
@@ -784,7 +826,15 @@ async function renderMyPolls() {
             p.closed ? h('span', { class: 'closed-txt' }, 'clos') : 'ouvert')),
         h('div', { class: 'poll-list-actions' },
           h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: () => copy(publicLink(p.id)) }, 'Copier le lien'),
-          h('a', { href: `#/admin/${p.id}`, class: 'btn btn-primary btn-sm' }, 'Administrer'))))))
+          h('a', { href: `#/admin/${p.id}`, class: 'btn btn-primary btn-sm' }, 'Administrer'),
+          h('button', { type: 'button', class: 'icon-btn icon-del', title: 'Supprimer', 'aria-label': `Supprimer le sondage ${p.title}`, onclick: async () => {
+            if (!(await confirmDelete({ title: p.title, votes: p.votes }))) return;
+            try {
+              await api.adminDeletePoll(p.id, '');
+              toast('Sondage supprimé');
+              renderMyPolls();
+            } catch (err) { toast(err.message, 'err'); }
+          } }, trashIcon()))))))
       : h('section', { class: 'card center pad' },
         h('p', { class: 'muted' }, 'Vous n\'avez pas encore créé de sondage.'),
         h('a', { href: '#/nouveau', class: 'btn btn-primary' }, 'Créer mon premier sondage')),
@@ -793,7 +843,9 @@ async function renderMyPolls() {
 
 /* ---------- Routeur ---------- */
 
+let routeSeq = 0;
 function route() {
+  routeSeq += 1;
   if (/[#&](access_token|error_description|error)=/.test(location.hash)) return handleAuthRedirect();
   const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   window.scrollTo(0, 0);
