@@ -135,8 +135,11 @@ fieldset.bounds legend { font-weight: 700; padding: 0 6px; }
 .hero { text-align: center; padding: 36px 0 30px; }
 .hero h1 { font-size: clamp(2rem, 5vw, 3rem); max-width: 760px; margin: 0 auto 14px; }
 .hl { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.btn-grad { background: var(--grad); color: #fff; box-shadow: 0 6px 18px rgba(162, 28, 175, .25); }
-.btn-grad:hover { filter: brightness(1.05) saturate(1.1); }
+/* Bouton dégradé : couleurs inversées au survol (fond blanc, bord et texte en dégradé) */
+.btn-grad { border: 2px solid transparent; background: var(--grad) border-box; color: #fff; box-shadow: 0 6px 18px rgba(162, 28, 175, .25); }
+.btn-grad span { color: #fff; }
+.btn-grad:hover { background: linear-gradient(#fff, #fff) padding-box, var(--grad) border-box; box-shadow: 0 10px 26px rgba(162, 28, 175, .30); }
+.btn-grad:hover span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lead { font-size: 1.12rem; color: var(--muted); max-width: 640px; margin: 0 auto 24px; }
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 32px; margin: 28px 0 40px; }
 .feature {

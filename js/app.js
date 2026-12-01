@@ -171,7 +171,7 @@ function renderHome() {
       h('h1', null, 'Trouvez le moment où ', h('span', { class: 'hl' }, 'tout le monde'), ' est là.'),
       h('p', { class: 'lead' }, 'Proposez des dates, ou des créneaux qui reviennent chaque semaine, partagez un lien, et laissez chacun répondre oui, peut-être ou non. Les participants répondent sans créer de compte.'),
       h('div', { class: 'actions' },
-        h('a', { href: '#/nouveau', class: 'btn btn-grad btn-lg' }, 'Créer un sondage'),
+        h('a', { href: '#/nouveau', class: 'btn btn-grad btn-lg' }, h('span', null, 'Créer un sondage')),
         u ? h('a', { href: '#/mes-sondages', class: 'btn btn-ghost btn-lg' }, 'Mes sondages') : null),
       !u ? h('p', { class: 'hint' }, 'La création de sondage nécessite un compte (gratuit).') : null),
     h('section', { class: 'features' },
