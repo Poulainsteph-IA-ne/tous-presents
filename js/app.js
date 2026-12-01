@@ -99,7 +99,7 @@ function confirmDelete({ title, votes }) {
 function logo() {
   return h('a', { href: '#/', class: 'brand', 'aria-label': 'Tous Présents, accueil' },
     h('img', { src: 'img/logo.png', class: 'brand-logo', alt: 'Tous Présents', width: 195, height: 48 }),
-    h('img', { src: 'img/icon-192.png', class: 'brand-icon', alt: '' }));
+    h('img', { src: 'img/logo-icon.png', class: 'brand-icon', alt: '' }));
 }
 
 function shell(...content) {
