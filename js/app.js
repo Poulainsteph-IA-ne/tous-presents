@@ -24,7 +24,7 @@ function h(tag, attrs, ...kids) {
   }
   return el;
 }
-const mount = (...nodes) => { app.replaceChildren(...nodes); };
+const mount = (...nodes) => { app.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false)); };
 const fill = (el, ...nodes) => { el.replaceChildren(...nodes.flat(Infinity).filter((n) => n != null && n !== false)); };
 
 function toast(msg, kind = 'ok') {
