@@ -1,7 +1,7 @@
 // Accès aux données : Supabase (partagé) si configuré, sinon mode démo local (navigateur).
 
 const cfg = window.TP_CONFIG || {};
-const BASE = (cfg.supabaseUrl || '').replace(/\/+$/, '');
+const BASE = (cfg.supabaseUrl || '').replace(/\/+$/, '').replace(/\/rest\/v1$/, '');
 const KEY = cfg.supabaseAnonKey || '';
 
 export const isDemo = !(BASE && KEY);
