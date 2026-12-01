@@ -393,3 +393,12 @@ table.votes tr.legend-row th.legend-corner { border-right: 0; }
 .quick-btn.yes:hover { background: var(--yes-bg); }
 .quick-btn.no { color: var(--no); border-color: #ebc4c2; }
 .quick-btn.no:hover { background: var(--no-bg); }
+
+/* E-mail d'invitation */
+.modal.invite-modal { max-width: 760px; text-align: left; position: relative; max-height: 90vh; overflow: auto; }
+.modal.invite-modal h2 { margin-top: 0; }
+.modal-close { position: absolute; top: 12px; right: 12px; }
+.invite-subject { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.invite-subject .btn { margin-left: auto; }
+.invite-preview { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; background: #fff; overflow-x: auto; }
+.invite-modal .actions { margin-top: 16px; justify-content: flex-end; flex-wrap: wrap; }

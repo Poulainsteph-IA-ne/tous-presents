@@ -577,6 +577,16 @@ function pollView(poll, isAdmin, adminToken, canAdmin, isSuper) {
     return votes.some((v) => normName(v.name) === normName(n)) ? '' : n;
   };
   let form = { name: defaultName(), choices: {}, comment: '' };
+  // Réponse pré-cochée depuis un lien de l'e-mail d'invitation
+  const prefill = pendingPrefill;
+  pendingPrefill = null;
+  let usedPrefill = false;
+  if (prefill && !closed && canAddRow()) {
+    for (const o of options) {
+      const c = prefill[o.id];
+      if (c && (c !== 'maybe' || allowMaybe)) { form.choices[o.id] = c; usedPrefill = true; }
+    }
+  }
   const tableBox = h('div');
   const commentsBox = h('div');
 
@@ -787,6 +797,124 @@ function pollView(poll, isAdmin, adminToken, canAdmin, isSuper) {
       canAdmin ? h('a', { class: 'btn btn-primary', href: adminToken ? `#/admin/${poll.id}/${adminToken}` : `#/admin/${poll.id}` }, 'Administrer') : null) : null,
   ));
   drawTable();
+  if (usedPrefill) {
+    const input = tableBox.querySelector('.edit-row input');
+    if (input) {
+      input.scrollIntoView({ block: 'center' });
+      input.focus({ preventScroll: true });
+    }
+    toast('Votre choix est pré-coché : indiquez votre nom, complétez si besoin, puis validez.');
+  } else if (prefill && !closed && !canAddRow()) {
+    toast('Vous avez déjà répondu à ce sondage dans cette session : modifiez votre réponse avec ✎.', 'err');
+  }
+}
+
+/* ---------- E-mail d'invitation ---------- */
+
+const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Libellé d'une option pour l'e-mail (texte brut). */
+function optionMailText(o) {
+  if (o.kind === 'pattern') {
+    const n = patternDates(o).length;
+    return `${o.slots.map(slotLabel).join(' + ')}, ${intervalLabel(o.interval)} ${rangeLabel(o.from, o.to)} (${n} séance${n > 1 ? 's' : ''})`;
+  }
+  return optionText(o);
+}
+
+/** Construit l'e-mail d'invitation : HTML (boutons cliquables) et texte brut. */
+function buildInvitation(poll) {
+  const options = poll.options || [];
+  const allowMaybe = poll.settings?.allowMaybe !== false;
+  const url = publicLink(poll.id);
+  const answerUrl = (o, c) => `${url}?${encodeURIComponent(o.id)}=${c}`;
+  const deadline = poll.settings?.deadline ? `Merci de répondre avant le ${fmtDateNum(poll.settings.deadline)}.` : '';
+  const subject = `Sondage : ${poll.title}`;
+  const btn = (href, label, bg, fg) => `<a href="${escHtml(href)}" style="display:inline-block;padding:7px 14px;margin:2px 4px 2px 0;border-radius:999px;background:${bg};color:${fg};font-weight:700;font-size:14px;text-decoration:none;font-family:Arial,Helvetica,sans-serif;">${label}</a>`;
+
+  const rows = options.map((o, i) => `
+    <tr>
+      <td style="padding:10px 8px;border-bottom:1px solid #ece6f7;vertical-align:middle;width:34px;">
+        <span style="display:inline-block;width:26px;height:26px;line-height:26px;border-radius:50%;background:#5b1fd6;background-image:linear-gradient(135deg,#9d27c9,#5212e0);color:#ffffff;font-weight:700;font-size:13px;text-align:center;font-family:Arial,Helvetica,sans-serif;">${optionLetter(i)}</span>
+      </td>
+      <td style="padding:10px 8px;border-bottom:1px solid #ece6f7;vertical-align:middle;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1d1530;">
+        <strong>${escHtml(optionName(i))}</strong><br><span style="color:#5d5470;">${escHtml(optionMailText(o))}</span>
+      </td>
+      <td style="padding:10px 8px;border-bottom:1px solid #ece6f7;vertical-align:middle;white-space:nowrap;">
+        ${btn(answerUrl(o, 'oui'), '✓ Oui', '#ddf3e5', '#1f8a4c')}${allowMaybe ? btn(answerUrl(o, 'peut'), '~ Peut-être', '#fff1cc', '#a86b00') : ''}${btn(answerUrl(o, 'non'), '✕ Non', '#f9e3e2', '#b0413e')}
+      </td>
+    </tr>`).join('');
+
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#1d1530;line-height:1.5;max-width:640px;">
+  <p>Bonjour,</p>
+  <p>Je vous invite à répondre au sondage <strong>« ${escHtml(poll.title)} »</strong>.</p>
+  ${poll.description ? `<p style="color:#5d5470;">${escHtml(poll.description).replace(/\n/g, '<br>')}</p>` : ''}
+  <p>Cliquez sur votre réponse pour une option : le sondage s'ouvre avec ce choix déjà coché. Il ne reste qu'à indiquer votre nom, compléter les autres options et valider.${deadline ? ` ${escHtml(deadline)}` : ''}</p>
+  <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:8px 0 18px;">${rows}
+  </table>
+  <p style="text-align:center;margin:20px 0;">
+    <a href="${escHtml(url)}" style="display:inline-block;padding:12px 26px;border-radius:999px;background:#5b1fd6;background-image:linear-gradient(90deg,#ff7a00,#ee2a5c,#a21caf,#5b1fd6);color:#ffffff;font-weight:700;font-size:16px;text-decoration:none;">Ouvrir le sondage</a>
+  </p>
+  <p style="font-size:12px;color:#8a8199;">Lien du sondage : <a href="${escHtml(url)}" style="color:#5b1fd6;">${escHtml(url)}</a></p>
+</div>`;
+
+  const text = [
+    'Bonjour,', '',
+    `Je vous invite à répondre au sondage « ${poll.title} » :`,
+    url, '',
+    ...(poll.description ? [poll.description, ''] : []),
+    'Options proposées :',
+    ...options.map((o, i) => `- ${optionName(i)} : ${optionMailText(o)}`),
+    '', ...(deadline ? [deadline, ''] : []),
+    'Merci !',
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+function showInvitation(poll) {
+  const mail = buildInvitation(poll);
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const preview = h('div', { class: 'invite-preview' });
+  preview.innerHTML = mail.html;
+  // Dans l'aperçu, les liens s'ouvrent dans un nouvel onglet
+  preview.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; });
+
+  const copyMail = async () => {
+    try {
+      if (window.ClipboardItem && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([mail.html], { type: 'text/html' }),
+          'text/plain': new Blob([mail.text], { type: 'text/plain' }),
+        })]);
+      } else {
+        // Repli : sélection de l'aperçu et copie classique
+        const range = document.createRange();
+        range.selectNodeContents(preview);
+        const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
+      }
+      toast('E-mail copié : collez-le dans votre messagerie');
+    } catch { toast('Copie impossible : sélectionnez l\'aperçu à la main', 'err'); }
+  };
+  let mailto = `mailto:?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.text)}`;
+  if (mailto.length > 1900) mailto = `mailto:?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(`Bonjour,\n\nJe vous invite à répondre au sondage « ${poll.title} » :\n${publicLink(poll.id)}\n\nMerci !`)}`;
+
+  const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(); } },
+    h('div', { class: 'modal modal-wide invite-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'invite-title' },
+      h('button', { type: 'button', class: 'icon-btn modal-close', 'aria-label': 'Fermer', onclick: close }, '×'),
+      h('h2', { id: 'invite-title' }, 'E-mail d\'invitation'),
+      h('p', { class: 'hint' }, 'Copiez cet e-mail puis collez-le dans le corps d\'un nouveau message (Gmail, Outlook…). Chaque bouton ouvre le sondage avec la réponse pré-cochée.'),
+      h('div', { class: 'invite-subject' }, h('span', { class: 'muted small' }, 'Objet : '), h('strong', null, mail.subject),
+        h('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: async () => { try { await navigator.clipboard.writeText(mail.subject); toast('Objet copié'); } catch { toast('Copie impossible', 'err'); } } }, 'Copier l\'objet')),
+      preview,
+      h('div', { class: 'actions' },
+        h('a', { class: 'btn btn-ghost', href: mailto }, 'Ouvrir ma messagerie (texte simple)'),
+        h('button', { type: 'button', class: 'btn btn-primary', onclick: copyMail }, 'Copier l\'e-mail'))));
+  document.body.append(overlay);
+  document.addEventListener('keydown', onKey);
 }
 
 /* ---------- Modification des créneaux (administration) ---------- */
@@ -1011,6 +1139,7 @@ function adminPanel(poll, token, reload) {
       h('div', { class: 'actions left' },
         saveBtn,
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => update({ closed: !st.closed }, st.closed ? 'Sondage rouvert' : 'Sondage clos') }, st.closed ? 'Rouvrir les votes' : 'Clore les votes'),
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => showInvitation(poll) }, 'Préparer l\'e-mail d\'invitation'),
         h('button', { type: 'button', class: 'btn btn-ghost', onclick: () => exportCsv(poll) }, 'Exporter en CSV'),
         delBtn)));
 }
@@ -1183,10 +1312,23 @@ async function renderMyPolls() {
 /* ---------- Routeur ---------- */
 
 let routeSeq = 0;
+let pendingPrefill = null;
+
 function route() {
   routeSeq += 1;
   if (/[#&](access_token|error_description|error)=/.test(location.hash)) return handleAuthRedirect();
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
+  const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  pendingPrefill = null;
+  if (query && parts[0] === 's') {
+    // Réponses pré-cochées depuis un e-mail d'invitation : ?o1=oui&o2=non
+    const map = { oui: 'yes', non: 'no', peut: 'maybe' };
+    const pre = {};
+    for (const [k, v] of new URLSearchParams(query)) if (map[v]) pre[k] = map[v];
+    if (Object.keys(pre).length) pendingPrefill = pre;
+    // On retire la réponse de l'adresse pour qu'un rechargement ne la réapplique pas
+    history.replaceState(null, '', `#/${path}`);
+  }
   window.scrollTo(0, 0);
   if (!parts.length) return renderHome();
   if (parts[0] === 'nouveau') return renderCreate();
