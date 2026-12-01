@@ -117,15 +117,12 @@ function shell(...content) {
 
 function nav() {
   const u = currentUser();
-  // Page de réponse à un sondage : pas d'incitation à créer un nouveau sondage
-  const answering = /^#\/s\//.test(location.hash);
   if (!u) {
     return h('nav', { class: 'nav' },
       h('a', { href: '#/connexion', class: 'btn btn-ghost btn-sm' }, 'Se connecter'));
   }
   return h('nav', { class: 'nav' },
     h('a', { href: '#/mes-sondages', class: 'nav-link' }, 'Mes sondages'),
-    answering ? null : h('a', { href: '#/nouveau', class: 'btn btn-primary btn-sm' }, '+ Nouveau'),
     h('span', { class: 'nav-user', title: u.email }, u.email),
     h('button', { type: 'button', class: 'icon-btn nav-logout', title: 'Se déconnecter', 'aria-label': 'Se déconnecter', onclick: async () => {
       await auth.signOut();
